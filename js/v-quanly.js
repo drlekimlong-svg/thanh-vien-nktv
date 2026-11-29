@@ -498,7 +498,7 @@ export async function manMotBuoi(vung, id, tc) {
   const TEN_TT = { mat: 'có mặt', tre: 'trễ', phep: 'có phép', vang: b.dong ? 'vắng' : 'chưa điểm danh' };
   const gap = new Set();
 
-  const chuan = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+  const chuan = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/\s+/g, ' '); // \s gồm cả dấu cách không ngắt trong 'Gen 11'
   const nhanTT = (r) => r.trang_thai === 'vang' && !b.dong ? 'chua' : r.trang_thai;
   const dem = () => { const o = { dung: 0, tre: 0, phep: 0, vang: 0 }; bang.forEach(r => { o[r.trang_thai]++; }); return o; };
   const vungSo = h('div'), vungDs = h('div', { class: 'ds-dd' }), vungLocCap = h('div', { class: 'chon-ngang' });
@@ -749,15 +749,27 @@ async function manDon(vung) {
   const lai = () => manDon(vung);
   const ds = await S.db.dsDon();
   const cho = ds.filter(d => d.trang_thai === 'cho'), xong = ds.filter(d => d.trang_thai !== 'cho');
+  // Số đơn chờ trên tab Công cụ chỉ tính lúc đăng nhập: cập nhật lại mỗi lần trang này tải.
+  S.soCho = cho.length;
+  const cham = document.querySelector('#khung-tab .cham');
+  if (cham) { if (cho.length) cham.textContent = cho.length; else cham.remove(); }
   const xuLy = (d) => {
+    // Bấm xong: khóa hai nút, báo đang gửi; thành công thì đóng khung và tải lại danh sách.
+    const bam = async (duyet, nut) => {
+      const chu = nut.textContent;
+      nutKhong.disabled = nutDuyet.disabled = true; nut.textContent = 'Đang gửi…';
+      const ok = await thu(() => S.db.xuLyDon(d.id, duyet, f.elements.ph.value), duyet ? 'Đã duyệt' : 'Đã ghi không duyệt');
+      if (ok) { s.dong(); lai(); return; }
+      nutKhong.disabled = nutDuyet.disabled = false; nut.textContent = chu;
+    };
+    const nutKhong = h('button', { class: 'nut nguy', type: 'button', onclick: () => bam(false, nutKhong) }, 'Không duyệt');
+    const nutDuyet = h('button', { class: 'nut', type: 'button', onclick: () => bam(true, nutDuyet) }, 'Duyệt');
     const f = h('form', { onsubmit: (e) => e.preventDefault() },
       h('div', { class: 'nhom' },
         dong({ tieu: d.buoi.ten, phu: ngayGio(d.buoi.bat_dau) }),
         dong({ tieu: d.ly_do, phu: 'Gửi ' + ngayGio(d.gui_luc) + (new Date(d.gui_luc) > new Date(d.buoi.bat_dau) ? ' · Sau giờ bắt đầu' : '') })),
       h('div', { class: 'nhom' }, oNhap('Phản hồi (nếu có)', { name: 'ph', value: d.phan_hoi })),
-      h('div', { class: 'hang-nut' },
-        h('button', { class: 'nut nguy', type: 'button', onclick: async () => { const ok = await thu(() => S.db.xuLyDon(d.id, false, f.elements.ph.value), 'Đã ghi không duyệt'); if (ok) { s.dong(); lai(); } } }, 'Không duyệt'),
-        h('button', { class: 'nut', type: 'button', onclick: async () => { const ok = await thu(() => S.db.xuLyDon(d.id, true, f.elements.ph.value), 'Đã duyệt'); if (ok) { s.dong(); lai(); } } }, 'Duyệt')));
+      h('div', { class: 'hang-nut' }, nutKhong, nutDuyet));
     const s = moSheet({ tieuDe: d.thanh_vien.ho_ten, noiDung: f });
   };
   const hang = (d) => dong({ tieu: d.thanh_vien.ho_ten, phu: [moTaTV(d.thanh_vien), d.ly_do].filter(Boolean).join(' · '), sau: nhanDon(d), onclick: () => xuLy(d) });

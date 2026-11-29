@@ -1,7 +1,7 @@
 // Lịch sinh hoạt và xin nghỉ của thành viên.
 import { veNoiDung } from './noi-dung-tb.js';
 import { S } from './state.js';
-import { h, dat, dong, nhom, moSheet, thu, gio, ngay, ngayGio, namHoc, oNhap, rong, dauNgay, soLieu, xacNhan, bieuTuong, TT_DIEM_DANH } from './ui.js';
+import { h, dat, dong, nhom, moSheet, thu, toast, gio, ngay, ngayGio, namHoc, oNhap, rong, dauNgay, soLieu, xacNhan, bieuTuong, TT_DIEM_DANH } from './ui.js';
 
 const TT_DON = { cho: 'Chờ duyệt', duyet: 'Đã duyệt', tu_choi: 'Không duyệt' };
 export const nhanDon = (d) => h('span', { class: 'the-nhan ' + d.trang_thai }, TT_DON[d.trang_thai]);
@@ -13,27 +13,38 @@ const taiDon = async () => (donCache = await S.db.donCuaToi(S.toi.id));
 export async function suKienBuoi(b, sauKhi) {
   const noiDung = h('div', null, h('div', { class: 'dang-tai' }, 'Đang tải…'));
   const s = moSheet({ tieuDe: 'Buổi sinh hoạt', noiDung });
+  // Gửi, hủy đơn xong thì vẽ lại ngay trong khung, có dòng báo ở đầu (anh Long 29/11/2026: các bạn không biết đơn đã gửi chưa).
+  const sauViec = async (bao) => {
+    try { await ve(bao); s.than.scrollTop = 0; } catch (_) { s.dong(); toast(bao === 'gui' ? 'Đã gửi đơn xin nghỉ' : 'Đã hủy đơn'); }
+    if (sauKhi) sauKhi();
+  };
+  const ve = async (bao) => {
   const [don, lichSu, lichBuoi] = await Promise.all([taiDon(), S.db.lichSuCuaToi(b.bat_dau, b.bat_dau), S.db.lichCuaBuoi(b.id).catch(() => null)]);
   const toiDon = don.find(d => d.buoi_id === b.id);
   const toi = lichSu.find(x => x.buoi_id === b.id);
   const daQua = new Date(b.bat_dau) < new Date();
   const coMat = toi && (toi.trang_thai === 'dung' || toi.trang_thai === 'tre');
 
+  const nutGui = h('button', { class: 'nut day', type: 'submit' }, 'Gửi đơn');
   const form = h('form', {
     onsubmit: async (e) => {
       e.preventDefault();
       const v = form.elements.ly.value.trim();
       if (!v) return;
-      const ok = await thu(() => S.db.guiXinNghi(b.id, v), 'Đã gửi đơn xin nghỉ');
-      if (ok) { s.dong(); if (sauKhi) sauKhi(); }
+      nutGui.disabled = true; nutGui.textContent = 'Đang gửi…';
+      if (await thu(() => S.db.guiXinNghi(b.id, v))) return sauViec('gui');
+      nutGui.disabled = false; nutGui.textContent = 'Gửi đơn';
     }
   },
     h('div', { class: 'nhan-nhom' }, toiDon ? 'Gửi lại đơn' : 'Xin nghỉ buổi này'),
     h('div', { class: 'nhom' }, oNhap('Lý do', { the: 'textarea', name: 'ly', rows: 3, required: true, placeholder: 'Ví dụ: trùng lịch thi', value: toiDon && toiDon.trang_thai === 'tu_choi' ? toiDon.ly_do : '' })),
     daQua ? h('p', { class: 'chu-nho', style: 'margin:-12px 16px 14px' }, 'Buổi đã bắt đầu nên đơn sẽ được ghi là gửi sau giờ.') : null,
-    h('button', { class: 'nut day', type: 'submit' }, 'Gửi đơn'));
+    nutGui);
 
   dat(noiDung,
+    bao ? h('div', { class: 'ket-qua-quet ok', role: 'status' },
+      h('div', { class: 'tieu' }, bao === 'gui' ? 'Đã gửi đơn xin nghỉ' : 'Đã hủy đơn'),
+      h('div', { class: 'phu' }, bao === 'gui' ? 'Đơn đang chờ duyệt. Kết quả hiện ở mục Đơn của tôi bên dưới, ở tab Lịch và trên thẻ buổi ở Hôm nay.' : 'Bạn vẫn gửi lại đơn được nếu cần.')) : null,
     h('h2', { style: 'font-size:1.375rem;font-weight:700;letter-spacing:-0.018em;line-height:1.2;margin-bottom:4px' }, b.ten),
     h('p', { style: 'color:var(--chu-2);margin-bottom:14px' }, ngayGio(b.bat_dau), b.ket_thuc ? ' – ' + gio(b.ket_thuc) : ''),
     nhom(null,
@@ -47,9 +58,11 @@ export async function suKienBuoi(b, sauKhi) {
       dong({ tieu: toiDon.ly_do, phu: 'Gửi ' + ngayGio(toiDon.gui_luc) + (toiDon.phan_hoi ? ' · Phản hồi: ' + toiDon.phan_hoi : ''), sau: nhanDon(toiDon) }),
       toiDon.trang_thai !== 'duyet' ? h('button', {
         class: 'dong', type: 'button', style: 'color:var(--vang);justify-content:center;font-weight:500',
-        onclick: async () => { if (await xacNhan({ tieuDe: 'Hủy đơn này?', nut: 'Hủy đơn', nguy: true })) { const ok = await thu(() => S.db.huyXinNghi(toiDon.id), 'Đã hủy đơn'); if (ok) { s.dong(); if (sauKhi) sauKhi(); } } }
+        onclick: async () => { if (await xacNhan({ tieuDe: 'Hủy đơn này?', nut: 'Hủy đơn', nguy: true })) { if (await thu(() => S.db.huyXinNghi(toiDon.id))) sauViec('huy'); } }
       }, 'Hủy đơn') : null) : null,
     !coMat && (!toiDon || toiDon.trang_thai === 'tu_choi') && !b.dong ? form : null);
+  };
+  await ve();
 }
 
 export async function manLich(vung) {

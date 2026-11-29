@@ -72,7 +72,8 @@ export function toast(chu, loi = false) {
 }
 /** Chạy thao tác, báo lỗi bằng tiếng Việt thay vì để app im lặng. */
 export async function thu(viec, thanhCong) {
-  try { const kq = await viec(); if (thanhCong) toast(thanhCong); return kq === undefined ? true : kq; }
+  // Hàm máy chủ kiểu void trả về rỗng (null): vẫn là thành công, để khung pop-up đóng và trang tải lại.
+  try { const kq = await viec(); if (thanhCong) toast(thanhCong); return kq ?? true; }
   catch (e) { console.error(e); toast(e.message || 'Có lỗi xảy ra. Thử lại.', true); return false; }
 }
 
@@ -270,7 +271,7 @@ export function anhDaiDien(t, them = '') {
     : h('span', { class: 'anh-dai-dien chu-cai ' + them }, ten[0].toUpperCase());
 }
 export const TT_DIEM_DANH = { dung: 'Đúng giờ', tre: 'Trễ', phep: 'Vắng có phép', vang: 'Vắng', chua: 'Chưa điểm danh' };
-export const moTaTV = (t) => [t.gen !== null && t.gen !== undefined ? 'Gen ' + t.gen : null, t.nha, t.cap].filter(Boolean).join(' · ');
+export const moTaTV = (t) => [t.gen !== null && t.gen !== undefined ? 'Gen\u00a0' + t.gen : null, t.nha, t.cap].filter(Boolean).join(' · '); // dấu cách không ngắt: "Gen 11" không tách dòng
 export const taiCSV = (ten, hang) => {
   const chu = hang.map(r => r.map(o => { const s = o === null || o === undefined ? '' : String(o); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n');
   const a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + chu], { type: 'text/csv;charset=utf-8' })), download: ten });

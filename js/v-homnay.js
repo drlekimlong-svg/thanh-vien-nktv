@@ -4,7 +4,7 @@ import { h, dat, dong, nhom, bieuTuong, moSheet, thu, gio, ngayGio, ngay, namHoc
 import { nutGiaoDien } from './nut-giao-dien.js';
 import { chuHat } from './chu-hat.js';
 import { veNoiDung } from './noi-dung-tb.js';
-import { suKienBuoi } from './v-lich.js';
+import { suKienBuoi, nhanDon } from './v-lich.js';
 import { taoMa, BUOC } from './ma-dong.js';
 import { khoiKhaoSat } from './v-khaosat.js';
 import { giaiDoan, ngayLe, boCauLe, chuDen, dongDemNguoc, dayDen, lopTuyet, anhLinhVatLe } from './mua-le.js';
@@ -117,11 +117,12 @@ function loiChao(toi, pha) {
 export async function manHomNay(vung) {
   const nam = namHoc();
   const pha = giaiDoan(), ngayMua = ngayLe();
-  const [buoi, tb, doc, bai, khaoSat, the24] = await Promise.all([
+  const [buoi, tb, doc, bai, khaoSat, the24, donToi] = await Promise.all([
     S.db.dsBuoi(new Date(Date.now() - 6 * 3600e3).toISOString()),
     S.db.dsThongBao(), S.db.daDoc(S.toi.id), S.db.baiCuaToi().catch(() => []), khoiKhaoSat(),
     // Lịch 24 ô tới Giáng sinh: chỉ nạp trong mùa Giáng sinh (câu hỏi về CLB, anh Long chốt 25/11/2026).
-    pha === 'giang-sinh' ? import('./lich-24-o.js').then(m => m.theLich24O(ngayMua)).catch(() => null) : null
+    pha === 'giang-sinh' ? import('./lich-24-o.js').then(m => m.theLich24O(ngayMua)).catch(() => null) : null,
+    S.db.donCuaToi(S.toi.id).catch(() => [])
   ]);
   const toi = buoi[0];
   const daDoc = new Set(doc);
@@ -145,7 +146,7 @@ export async function manHomNay(vung) {
   // Dải xanh đầu màn hình: tiêu đề là ngày (rà soát 22/11/2026), lời khích lệ đổi mỗi chủ nhật, dòng phụ là họ tên và nhà.
   const nha = S.toi.nha && NHA[S.toi.nha];
   const chuaNha = !nha && S.toi.cap === 'Junior';
-  const moTa = [tenDep(S.toi.ho_ten), nha ? 'Nhà ' + S.toi.nha : null, S.toi.gen !== null && S.toi.gen !== undefined ? 'Gen ' + S.toi.gen : null, S.toi.cap, chuaNha ? 'chưa xếp nhà' : null].filter(Boolean).join(' · ');
+  const moTa = [tenDep(S.toi.ho_ten), nha ? 'Nhà\u00a0' + S.toi.nha : null, S.toi.gen !== null && S.toi.gen !== undefined ? 'Gen\u00a0' + S.toi.gen : null, S.toi.cap, chuaNha ? 'chưa xếp nhà' : null].filter(Boolean).join(' · ');
   const conLai = (t) => { const p = Math.round((new Date(t) - Date.now()) / 60e3); if (p <= 0) return null; const g = Math.floor(p / 60); return 'Còn ' + (g ? g + ' giờ' : '') + (g && p % 60 ? ' ' : '') + (p % 60 ? (p % 60) + ' phút' : ''); };
   const ganBuoiToi = toi && Math.abs(new Date(toi.bat_dau) - Date.now()) < 4 * 3600e3;
   const coQuet = toi && (S.toi.la_phu_trach || (S.toi.buoi_diem_danh || []).includes(toi.id));
@@ -153,6 +154,11 @@ export async function manHomNay(vung) {
   const oNhanh = (ten, icon, viec, so) => typeof viec === 'string'
     ? h('a', { class: 'o-nhanh', href: viec }, so ? h('span', { class: 'so-nho' }, so) : null, h('span', { class: 'bieu-tuong' }, bieuTuong(icon)), h('span', null, ten))
     : h('button', { class: 'o-nhanh', type: 'button', onclick: viec }, so ? h('span', { class: 'so-nho' }, so) : null, h('span', { class: 'bieu-tuong' }, bieuTuong(icon)), h('span', null, ten));
+  // Đã xin nghỉ buổi này thì dòng chữ dưới thẻ buổi ghi trạng thái đơn (anh Long 29/11/2026).
+  const lienKet = h('button', { class: 'nut-chu lien-ket-buoi', type: 'button', onclick: () => suKienBuoi(toi, capDon) });
+  const veLienKet = (d) => dat(lienKet, d ? ['Đơn xin nghỉ ', nhanDon(d), ' ›'] : 'Chi tiết buổi, xin nghỉ ›');
+  const capDon = async () => veLienKet((await S.db.donCuaToi(S.toi.id).catch(() => [])).find(d => toi && d.buoi_id === toi.id));
+  if (toi) veLienKet(donToi.find(d => d.buoi_id === toi.id));
   // Một nút chính, nhiều nhất một nút phụ; "Chi tiết buổi, xin nghỉ" là dòng chữ.
   const nutBuoi = toi ? [
     ganBuoiToi ? h('button', { class: 'nut', type: 'button', onclick: moMaCuaToi }, bieuTuong('qr'), 'Mở mã điểm danh') : null,
@@ -188,11 +194,11 @@ export async function manHomNay(vung) {
         toi.dia_diem ? h('div', null, toi.dia_diem) : null,
         toi.nhom_truc ? h('div', null, h('i', { class: 'cham-nha', style: NHA[toi.nhom_truc] ? `background:${NHA[toi.nhom_truc].mau}` : null }), 'Nhà trực: ', toi.nhom_truc) : null),
       nutBuoi.length ? h('div', { class: 'nut-buoi' + (nutBuoi.length === 2 ? ' hai' : '') }, nutBuoi) : null,
-      h('button', { class: 'nut-chu lien-ket-buoi', type: 'button', onclick: () => suKienBuoi(toi) }, 'Chi tiết buổi, xin nghỉ ›'))
+      lienKet)
       : h('div', { class: 'the-buoi' }, h('div', { class: 'chi-tiet' }, 'Chưa có buổi sinh hoạt nào sắp tới.')),
     // Bốn việc hay dùng nằm cố định một chỗ. Khi thẻ buổi đã có nút "Mở mã điểm danh", ô đầu đổi thành Lịch (anh Long 22/11/2026).
     h('div', { class: 'luoi-nhanh' },
-      ganBuoiToi ? oNhanh('Lịch', 'lich', '#lich') : oNhanh('Mã điểm danh', 'qr', moMaCuaToi),
+      ganBuoiToi ? oNhanh('Lịch', 'lich', '#lich') : oNhanh('Mã điểm\u00a0danh', 'qr', moMaCuaToi),
       oNhanh('Điểm nhóm', 'sao', '#lich/diem-nhom'),
       oNhanh('Làm bài', 'test', '#post-test', baiMo.length || null),
       // Junior chưa có nhà không gửi bài nhóm (anh Long 23/11/2026): ô thứ tư là Hồ sơ.
