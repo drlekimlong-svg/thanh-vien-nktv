@@ -217,6 +217,13 @@ export const api = {
   boQuaLichKhoi: (id, bat) => rpc('bo_qua_lich_khoi', { p_id: id, p_bat: !!bat }),
   luuViec: (id, p) => rpc('luu_viec', { p_id: id || null, p }),
   thaoTacViec: (id, viec, noiDung, tienDo) => rpc('thao_tac_viec', { p_id: id, p_viec: viec, p_noi_dung: noiDung ?? null, p_tien_do: tienDo ?? null }),
+  // Migration 0027: người điều phối do quản trị chọn; điểm cộng cá nhân (quản trị, Ban cố vấn), cộng vào điểm nhà.
+  dsDieuPhoi: () => rpc('ds_dieu_phoi'),
+  datDieuPhoi: (ids) => rpc('dat_dieu_phoi', { p_ids: ids }),
+  choDiemCong: (tv, diem, lyDo, viec) => rpc('cho_diem_cong', { p_tv: tv, p_diem: diem, p_ly_do: lyDo, p_viec: viec || null }),
+  xoaDiemCong: (id) => rpc('xoa_diem_cong', { p_id: id }),
+  diemCongCua: (tv) => rpc('diem_cong_cua', { p_tv: tv }),
+  diemCongNha: (tu, den) => rpc('diem_cong_nha', { p_tu: tu, p_den: den }),
 
   /* Đợt tập huấn và học viên (migration 0013). Danh sách học viên, hồ sơ và mã kích hoạt
      chỉ đi qua hàm: hai bảng dot_hoc_vien, hv_ho_so không mở cho trình duyệt. */

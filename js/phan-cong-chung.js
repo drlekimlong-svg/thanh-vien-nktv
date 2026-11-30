@@ -8,7 +8,7 @@ export const tenKhoi = (k) => k === 'BS' ? 'Bác sĩ' : k === 'SĐH' ? 'Sau đ�
 export const CA = ['Sáng', 'Chiều', 'Tối'];
 export const LOAI_BAN = { thi: 'Thi', lam_sang: 'Lâm sàng', truc: 'Trực', rieng: 'Việc riêng', ban: 'Bận', moc: 'Mốc' };
 export const UU_TIEN = ['thi', 'truc', 'lam_sang', 'rieng', 'ban'];   // ô có nhiều bận thì hiện loại đứng trước
-export const TT_VIEC = { chua: 'Chưa nhận', dang: 'Đang làm', duyet: 'Chờ duyệt', xong: 'Xong', huy: 'Đã hủy' };
+export const TT_VIEC = { chua: 'Chưa nhận', dang: 'Đang làm', duyet: 'Chờ nghiệm thu', xong: 'Đã nghiệm thu', huy: 'Đã hủy' };
 export const MAU_CT = { xanh: '#1D5C42', lam: '#2B5C9E', tim: '#7A3E6A', cam: '#A86200', hong: '#B0476A', xam: '#5F6E7C' };
 export const BAN_GOI_Y = ['Ban chủ nhiệm', 'Ban cố vấn', 'Ban Nhân sự', 'Ban Chuyên môn', 'Ban Đối ngoại', 'Ban tổ chức'];
 const THU = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -89,7 +89,7 @@ export function tinNhacZalo(du, hn = homNay()) {
     if (ds.length) phan.push((k ? 'Hạn ' : 'Hạn hôm nay, ') + thuNgay(iso) + '\n' + ds.map(dong).join('\n'));
   }
   const cho = du.viec.filter(v => v.trang_thai === 'duyet');
-  if (cho.length) phan.push('Chờ duyệt\n' + cho.map(v => `• ${v.tieu_de} · chờ ${tenDep(v.nguoi_duyet_ten || 'người giao')} duyệt`).join('\n'));
+  if (cho.length) phan.push('Chờ nghiệm thu\n' + cho.map(v => `• ${v.tieu_de} · chờ ${tenDep(v.nguoi_duyet_ten || 'người giao')} nghiệm thu`).join('\n'));
   if (!phan.length) return '';
   return `NHẮC VIỆC · ${thuNgay(hn)}\n\n` + phan.join('\n\n') + '\n\nCập nhật tiến độ trong app: Hôm nay › Việc của bạn';
 }

@@ -1,9 +1,10 @@
 // Bản chạy thử của Phân công & lịch bận (migration 0026): cùng tên hàm với api.js, cùng luật quyền và câu báo lỗi như máy chủ.
-// Lịch và hạn việc đặt theo tuần hiện tại để lúc nào mở cũng có dữ liệu. ?demo=admin (quản trị) và ?demo=bcv (Ban cố vấn)
-// là người điều phối; ?demo=tv là thành viên thường (Y3), có việc "Chưa nhận" và lịch trực riêng; ?demo=jr là Junior Y1.
+// Lịch và hạn việc đặt theo tuần hiện tại để lúc nào mở cũng có dữ liệu. ?demo=admin (quản trị, luôn điều phối);
+// ?demo=bcv (Ban cố vấn, điều phối vì quản trị đã chọn sẵn t4 — migration 0027, cho được điểm cộng);
+// ?demo=tv là thành viên thường (Y3), có việc "Chưa nhận" và lịch trực riêng; ?demo=jr là Junior Y1.
 import { congNgay, dauTuan, homNay, thuISO } from './phan-cong-chung.js';
 
-export function phanCongGia({ tv, buoi, me, caiDat }) {
+export function phanCongGia({ tv, buoi, me, hd }) {
   const cho = () => new Promise(r => setTimeout(r, 100));
   const loi = (m) => { throw new Error(m); };
   const hn = homNay(), t2 = dauTuan(hn), N = (k) => congNgay(t2, k), H = (k) => congNgay(hn, k);
@@ -70,7 +71,18 @@ export function phanCongGia({ tv, buoi, me, caiDat }) {
   /* ---------- Quyền như máy chủ ---------- */
   const tvHd = () => tv.filter(t => t.loai === 'thanh_vien' && t.hoat_dong);
   const laTv = () => { const t = me(); return t && t.loai === 'thanh_vien' && t.hoat_dong; };
-  const dp = () => laTv() && (me().vai_tro === 'quan_tri' || me().cap === 'Ban cố vấn' || (Array.isArray(caiDat.dieu_phoi) && caiDat.dieu_phoi.includes(me().id)));
+  // 0027: người điều phối do quản trị chọn (kể cả Ban cố vấn); quản trị luôn là điều phối.
+  let dsDp = ['t4'];
+  const dp = () => laTv() && (me().vai_tro === 'quan_tri' || dsDp.includes(me().id));
+  const laQT = () => me().vai_tro === 'quan_tri' || me().cap === 'Ban cố vấn';
+  const diemCong = [];
+  const nhaLuc = (t) => t.cap !== 'Ban cố vấn' && t.nha && (!t.vao_nha_tu || t.vao_nha_tu <= hn) ? t.nha : null;
+  const ghiMinhChung = (v) => nguoiViec.filter(n => n.viec_id === v.id).forEach(n => {
+    if (!hd.some(x => x.viec_id === v.id && x.thanh_vien_id === n.thanh_vien_id && x.loai === 'viec'))
+      hd.unshift({ id: id('h'), thanh_vien_id: n.thanh_vien_id, loai: 'viec', ten: v.tieu_de + ((ct.find(c => c.id === v.chuong_trinh_id) || {}).ten ? ' · ' + ct.find(c => c.id === v.chuong_trinh_id).ten : ''),
+        ngay: hn, so_gio: null, lien_ket: null, trang_thai: 'dat', viec_id: v.id, gui_luc: new Date().toISOString() });
+  });
+  const goMinhChung = (v) => { for (let k = hd.length - 1; k >= 0; k--) if (hd[k].viec_id === v.id && hd[k].loai === 'viec') hd.splice(k, 1); };
   const canTv = () => { if (!laTv()) loi('Chỉ dành cho thành viên CLB đang sinh hoạt'); };
   const ten = (i) => (tv.find(t => t.id === i) || {}).ho_ten || null;
   const duyetBoi = (v) => v.nguoi_duyet || v.tao_boi;
@@ -121,7 +133,8 @@ export function phanCongGia({ tv, buoi, me, caiDat }) {
       await cho(); canTv();
       const v = timViec(i), lam = laLam(v), duyet = duyetBoi(v) === me().id || dp();
       return Object.assign(viecJson(v, dp()), { mo_ta: v.mo_ta, tao_luc: v.tao_luc, xong_luc: v.xong_luc, nguoi_duyet_rieng: v.nguoi_duyet,
-        la_nguoi_lam: lam, la_nguoi_duyet: duyet, dieu_phoi: dp(),
+        la_nguoi_lam: lam, la_nguoi_duyet: duyet, dieu_phoi: dp(), cho_diem_duoc: laQT(),
+        diem_cong: lam || duyet || laQT() ? diemCong.filter(d => d.viec_id === i).map(d => ({ id: d.id, thanh_vien_id: d.thanh_vien_id, ho_ten: ten(d.thanh_vien_id), diem: d.diem, ly_do: d.ly_do, luc: d.luc })) : null,
         cap_nhat: lam || duyet ? capNhat.filter(c => c.viec_id === i).sort((a, b) => b.luc.localeCompare(a.luc)).map(c => Object.assign({}, c, { nguoi_ten: ten(c.nguoi) })) : null });
     },
     async datKhoi(t, k) {
@@ -208,12 +221,48 @@ export function phanCongGia({ tv, buoi, me, caiDat }) {
         if (lam) { if (tienDo !== null && tienDo !== undefined) v.tien_do = tienDo; if (v.trang_thai === 'chua') v.trang_thai = 'dang'; toi.nhan_luc = toi.nhan_luc || new Date().toISOString(); toi.bao_ban = null; }
       }
       else if (viecLam === 'gui_duyet') { canLam(); canMo(); v.trang_thai = 'duyet'; v.tien_do = 100; }
-      else if (viecLam === 'duyet') { canDuyet(); v.trang_thai = 'xong'; v.xong_luc = new Date().toISOString(); }
+      else if (viecLam === 'duyet') { canDuyet(); v.trang_thai = 'xong'; v.xong_luc = new Date().toISOString(); ghiMinhChung(v); }
       else if (viecLam === 'tra_lai') { canDuyet(); if (!nd) loi('Ghi điều cần sửa'); v.trang_thai = 'dang'; }
-      else if (viecLam === 'huy') { if (!dp()) loi('Chỉ người điều phối hủy việc'); if (v.trang_thai === 'huy') loi('Việc đã hủy'); v.trang_thai = 'huy'; }
-      else if (viecLam === 'mo_lai') { if (!dp()) loi('Chỉ người điều phối mở lại việc'); if (!['xong', 'huy'].includes(v.trang_thai)) loi('Việc đang mở'); v.trang_thai = 'dang'; v.xong_luc = null; }
+      else if (viecLam === 'huy') { if (!dp()) loi('Chỉ người điều phối hủy việc'); if (v.trang_thai === 'huy') loi('Việc đã hủy'); v.trang_thai = 'huy'; goMinhChung(v); }
+      else if (viecLam === 'mo_lai') { if (!dp()) loi('Chỉ người điều phối mở lại việc'); if (!['xong', 'huy'].includes(v.trang_thai)) loi('Việc đang mở'); v.trang_thai = 'dang'; v.xong_luc = null; goMinhChung(v); }
       else loi('Thao tác không hợp lệ');
       them(v, me().id, viecLam, nd, tienDo);
+    },
+
+    // Migration 0027
+    async dsDieuPhoi() { await cho(); return me().vai_tro === 'quan_tri' ? dsDp.slice() : null; },
+    async datDieuPhoi(ids) {
+      await cho(); if (me().vai_tro !== 'quan_tri') loi('Chỉ quản trị chọn người điều phối');
+      dsDp = [...new Set(ids || [])].filter(i => tvHd().some(t => t.id === i));
+    },
+    async choDiemCong(tvId, diem, lyDo, viecId) {
+      await cho();
+      if (!laQT()) loi('Chỉ quản trị và Ban cố vấn cho điểm cộng');
+      if (tvId === me().id) loi('Không tự cho điểm cộng cho mình');
+      const t = tv.find(x => x.id === tvId) || loi('Không tìm thấy thành viên');
+      if (!(diem > 0 && diem <= 20 && diem * 2 === Math.trunc(diem * 2))) loi('Điểm cộng từ 0,5 đến 20, bước 0,5');
+      if (!(lyDo || '').trim()) loi('Ghi lý do cho điểm');
+      if (viecId && !(nguoiViec.some(n => n.viec_id === viecId && n.thanh_vien_id === tvId) && (viec.find(v => v.id === viecId) || {}).trang_thai === 'xong'))
+        loi('Điểm theo việc chỉ cho người làm, sau khi việc đã nghiệm thu');
+      const d = { id: id('d'), thanh_vien_id: tvId, diem, ly_do: lyDo.trim().slice(0, 300), viec_id: viecId || null, nha: nhaLuc(t), cho_boi: me().id, luc: new Date().toISOString() };
+      diemCong.push(d); return d.id;
+    },
+    async xoaDiemCong(i) {
+      await cho(); if (!laQT()) loi('Chỉ quản trị và Ban cố vấn sửa điểm cộng');
+      const k = diemCong.findIndex(d => d.id === i); if (k < 0) loi('Không tìm thấy điểm cộng'); diemCong.splice(k, 1);
+    },
+    async diemCongCua(tvId) {
+      await cho();
+      if (tvId !== me().id && !laQT()) return [];
+      return diemCong.filter(d => d.thanh_vien_id === tvId).sort((a, b) => b.luc.localeCompare(a.luc))
+        .map(d => Object.assign({}, d, { cho_boi_ten: ten(d.cho_boi), xoa_duoc: laQT() }));
+    },
+    async diemCongNha(tu, den) {
+      await cho();
+      const m = new Map();
+      diemCong.filter(d => d.nha && d.luc >= new Date(tu).toISOString() && d.luc <= new Date(den).toISOString())
+        .forEach(d => { const r = m.get(d.nha) || { nha: d.nha, tong: 0, so_luot: 0 }; r.tong += d.diem; r.so_luot++; m.set(d.nha, r); });
+      return [...m.values()];
     }
   };
 }

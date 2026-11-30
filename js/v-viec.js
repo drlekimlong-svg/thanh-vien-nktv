@@ -16,7 +16,7 @@ const cuaCa = (ca) => ca.length === 3 ? 'Cả ngày' : ca.map(i => CA[i]).join('
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const dongViec = (v, vai, hn) => dong({
   tieu: v.tieu_de,
-  phu: vai === 'duyet' ? noi('Chờ bạn duyệt', v.chuong_trinh_ten || v.ban) : noi(v.chuong_trinh_ten || v.ban, phuHan(v, hn), v.trang_thai === 'dang' && v.tien_do ? v.tien_do + '%' : null),
+  phu: vai === 'duyet' ? noi('Chờ bạn nghiệm thu', v.chuong_trinh_ten || v.ban) : noi(v.chuong_trinh_ten || v.ban, phuHan(v, hn), v.trang_thai === 'dang' && v.tien_do ? v.tien_do + '%' : null),
   sau: nhanTT(v), href: '#viec/' + v.id
 });
 
@@ -66,14 +66,14 @@ async function manDs(vung) {
   dat(vung, lui,
     pc.dieu_phoi ? h('div', { class: 'hang-nut nho vc-hang' },
       h('a', { class: 'nut nho', href: '#viec/moi' }, 'Giao việc'), h('a', { class: 'nut phu nho', href: '#dieu-phoi' }, 'Lịch tuần & phân công')) : null,
-    duyet.length ? nhom('Chờ bạn duyệt · ' + duyet.length, duyet.map(x => dongViec(x.viec, 'duyet', hn))) : null,
+    duyet.length ? nhom('Chờ bạn nghiệm thu · ' + duyet.length, duyet.map(x => dongViec(x.viec, 'duyet', hn))) : null,
     lam.length ? nhom('Đang làm · ' + lam.length, lam.map(x => dongViec(x.viec, 'lam', hn))) : null,
     lam.length || duyet.length ? null : rong('Bạn chưa có việc nào. Khi được giao việc, bạn sẽ thấy ở đây và ở trang Hôm nay.'),
     nhom(null, dong({ tieu: 'Lịch bận của tôi', phu: 'Thi, trực, lâm sàng, để người điều phối xếp việc tránh tuần bận', href: '#lich-ban' })));
 }
 
 /* ---------- Chi tiết ---------- */
-const LOAI_CN = { tao: 'Giao việc', sua: 'Sửa việc', nhan: 'Nhận việc', bao_ban: 'Báo bận', cap_nhat: 'Cập nhật', gui_duyet: 'Gửi duyệt', duyet: 'Duyệt xong', tra_lai: 'Trả lại sửa', huy: 'Hủy việc', mo_lai: 'Mở lại' };
+const LOAI_CN = { tao: 'Giao việc', sua: 'Sửa việc', nhan: 'Nhận việc', bao_ban: 'Báo bận', cap_nhat: 'Cập nhật', gui_duyet: 'Gửi nghiệm thu', duyet: 'Nghiệm thu', tra_lai: 'Trả lại sửa', huy: 'Hủy việc', mo_lai: 'Mở lại' };
 
 async function manChiTiet(vung, id) {
   let v;
@@ -90,11 +90,11 @@ async function manChiTiet(vung, id) {
     nut.push(
       h('button', { class: 'nut phu', type: 'button', onclick: () => sheetGhi({ tieuDe: 'Báo bận', nhan: 'Lý do bận', goiY: 'Ví dụ: tuần này thi Nội, xin dời hạn sang thứ Sáu.', batBuoc: true, toiDa: 300, nut: 'Gửi báo bận', xong: (nd) => lamViec('bao_ban', nd, null, 'Đã báo bận') }) }, 'Báo bận'),
       h('button', { class: 'nut phu', type: 'button', onclick: () => sheetGhi({ tieuDe: 'Cập nhật', nhan: 'Nội dung (không bắt buộc)', goiY: 'Đã làm gì, còn vướng gì.', tien: Math.round((v.tien_do || 0) / 10) * 10, nut: 'Lưu cập nhật', xong: (nd, td) => lamViec('cap_nhat', nd || null, td, 'Đã cập nhật') }) }, 'Cập nhật'),
-      h('button', { class: 'nut', type: 'button', onclick: () => sheetGhi({ tieuDe: 'Gửi duyệt', nhan: 'Ghi chú cho người duyệt (không bắt buộc)', goiY: 'Tệp ở đâu, điều cần xem kỹ.', nut: 'Gửi duyệt', xong: (nd) => lamViec('gui_duyet', nd || null, null, 'Đã gửi duyệt') }) }, 'Gửi duyệt'));
+      h('button', { class: 'nut', type: 'button', onclick: () => sheetGhi({ tieuDe: 'Gửi nghiệm thu', nhan: 'Ghi chú cho người nghiệm thu (không bắt buộc)', goiY: 'Tệp ở đâu, điều cần xem kỹ.', nut: 'Gửi nghiệm thu', xong: (nd) => lamViec('gui_duyet', nd || null, null, 'Đã gửi nghiệm thu') }) }, 'Gửi nghiệm thu'));
   }
   if (v.la_nguoi_duyet && v.trang_thai === 'duyet') {
     nut.push(
-      h('button', { class: 'nut', type: 'button', onclick: () => lamViec('duyet', null, null, 'Đã duyệt xong') }, 'Duyệt xong'),
+      h('button', { class: 'nut', type: 'button', onclick: () => lamViec('duyet', null, null, 'Đã nghiệm thu. Minh chứng đã vào hồ sơ người làm.') }, 'Nghiệm thu'),
       h('button', { class: 'nut phu', type: 'button', onclick: () => sheetGhi({ tieuDe: 'Trả lại sửa', nhan: 'Điều cần sửa', goiY: 'Nói rõ chỗ nào, sửa thế nào.', batBuoc: true, toiDa: 1000, nut: 'Trả lại', xong: (nd) => lamViec('tra_lai', nd, null, 'Đã trả lại để sửa') }) }, 'Trả lại sửa'));
   }
   if (v.dieu_phoi) {
@@ -121,14 +121,54 @@ async function manChiTiet(vung, id) {
     nhom('Thông tin',
       thongTin('Hạn', h('span', { class: 'vc-gt' }, thuNgay(v.han), treHan(v, hn) ? h('span', { class: 'vc-tre' }, ' · trễ ' + cachNgay(v.han, hn) + ' ngày') : null)),
       v.ban ? thongTin('Ban', v.ban) : null,
-      thongTin('Người duyệt', tenDep(v.nguoi_duyet_ten || '') || '–'),
+      thongTin('Người nghiệm thu', tenDep(v.nguoi_duyet_ten || '') || '–'),
       thongTin('Giao bởi', tenDep(v.tao_boi_ten || '') || '–')),
     nhom('Người làm · ' + v.nguoi.length, nguoiLam),
     v.mo_ta ? nhom('Mô tả', h('div', { class: 'vc-mo-ta' }, v.mo_ta.split(/\n+/).map(p => h('p', null, p)))) : null,
+    v.trang_thai === 'xong' && v.nguoi.length ? h('p', { class: 'chu-nho' }, 'Đã lưu minh chứng vào Hồ sơ năng lực của ' + v.nguoi.map(n => tenDep(n.ho_ten)).join(', ') + '.') : null,
+    v.diem_cong && (v.diem_cong.length || (v.cho_diem_duoc && v.trang_thai === 'xong'))
+      ? nhom(h('span', { style: 'display:contents' }, 'Điểm cộng', v.cho_diem_duoc && v.trang_thai === 'xong' && v.nguoi.length
+          ? h('button', { class: 'nut-chu', type: 'button', onclick: () => moChoDiem({ nguoi: v.nguoi, viecId: id, lyDo: 'Hoàn thành tốt: ' + v.tieu_de, sau: lai }) }, 'Cho điểm') : null),
+        v.diem_cong.length ? v.diem_cong.map(d => dong({ tieu: tenDep(d.ho_ten), phu: noi(d.ly_do, ngayGio(d.luc)), sau: h('span', { class: 'the-nhan dat' }, '+' + soDiem(d.diem)), muiTen: false }))
+          : dong({ tieu: 'Chưa có điểm cộng', phu: 'Quản trị và Ban cố vấn cho điểm cộng cá nhân; điểm cộng vào điểm nhà.', muiTen: false }))
+      : null,
     v.cap_nhat ? nhom('Cập nhật', v.cap_nhat.length ? v.cap_nhat.map(c => h('div', { class: 'vc-cn' },
       h('div', { class: 'vc-cn-dau' }, h('b', null, LOAI_CN[c.loai] || c.loai), ' · ', tenDep(c.nguoi_ten || ''), h('span', { class: 'vc-gio' }, ngayGio(c.luc))),
       c.noi_dung ? h('p', null, c.noi_dung) : null,
       c.tien_do !== null && c.tien_do !== undefined ? h('div', { class: 'chu-nho' }, 'Tiến độ ' + c.tien_do + '%') : null)) : rong('Chưa có cập nhật.')) : null);
+}
+
+const soDiem = (x) => String(Number(x)).replace('.', ',');
+
+/** Sheet cho điểm cộng (quản trị, Ban cố vấn). nguoi: [{id, ho_ten}]; viecId: gắn một việc đã nghiệm thu hoặc null.
+    Dùng ở chi tiết việc và ở Hồ sơ năng lực của một thành viên (v-hoso.js). */
+export function moChoDiem({ nguoi, viecId, lyDo = '', sau }) {
+  const chon = new Set(nguoi.length === 1 ? [nguoi[0].id] : []);
+  let diem = 1, ly = lyDo;
+  const gui = h('button', { class: 'nut day', type: 'submit' }, 'Cho điểm');
+  const s = moSheet({
+    tieuDe: 'Cho điểm cộng', noiDung: h('form', {
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (!chon.size) return toast('Chọn người nhận điểm.', true);
+        if (!(diem >= 0.5 && diem <= 20 && diem * 2 === Math.round(diem * 2))) return toast('Điểm cộng từ 0,5 đến 20, bước 0,5.', true);
+        if (!ly.trim()) return toast('Ghi lý do cho điểm.', true);
+        gui.disabled = true;
+        for (const tv of chon) if (await thu(() => S.db.choDiemCong(tv, diem, ly.trim(), viecId)) === false) { gui.disabled = false; return; }
+        toast('Đã cho điểm cộng'); s.dong(); if (sau) sau();
+      }
+    },
+      nguoi.length > 1 ? [h('div', { class: 'nhan-nhom' }, 'Người nhận'), h('div', { class: 'vc-chips vc-pad' }, nguoi.map(n => h('button', {
+        class: 'vien', type: 'button', 'aria-pressed': String(chon.has(n.id)),
+        onclick: (e) => { if (chon.has(n.id)) chon.delete(n.id); else chon.add(n.id); e.currentTarget.setAttribute('aria-pressed', String(chon.has(n.id))); }
+      }, tenDep(n.ho_ten))))] : h('p', { class: 'chu-nho' }, 'Cho ' + tenDep(nguoi[0].ho_ten)),
+      h('div', { class: 'nhom' },
+        oNhap('Số điểm (0,5 đến 20)', { type: 'number', min: 0.5, max: 20, step: 0.5, value: diem, inputmode: 'decimal', oninput: (e) => { diem = Number(String(e.target.value).replace(',', '.')); } }),
+        oNhap('Lý do', { the: 'textarea', rows: 2, maxlength: 300, value: ly, placeholder: 'Ví dụ: hoàn thành sớm, chất lượng tốt', oninput: (e) => { ly = e.target.value; } })),
+      h('p', { class: 'chu-nho', style: 'margin:-6px 0 14px' }, 'Điểm cộng ghi vào hồ sơ người nhận và cộng vào điểm nhà của bạn ấy (Ban cố vấn và Junior chưa xếp nhà chỉ ghi vào hồ sơ).'),
+      gui)
+  });
+  return s;
 }
 
 /** Sheet ghi một đoạn chữ (và tiến độ nếu có `tien`). xong(nd, td) trả true khi đã lưu. */
@@ -192,7 +232,7 @@ async function manBieuMau(vung, id, nguoiSan) {
   const lay = (tu, den) => S.db.tongQuan(tu, den).then(chuanBi);
   const xa = v && (v.han < congNgay(hn, -5) || v.han > congNgay(hn, 53));
   let du = await lay(...(xa ? [congNgay(v.han, -28), congNgay(v.han, 28)] : [congNgay(hn, -7), congNgay(hn, 55)]));
-  if (!du.dieu_phoi) return dat(vung, lui, rong('Chỉ người điều phối (quản trị, Ban cố vấn và các bạn được quản trị thêm) giao hoặc sửa việc. Muốn nhờ giao việc, nhắn người điều phối.'));
+  if (!du.dieu_phoi) return dat(vung, lui, rong('Chỉ người điều phối (quản trị và những người quản trị chọn) giao hoặc sửa việc. Muốn nhờ giao việc, nhắn người điều phối.'));
 
   const st = {
     tieu: v ? v.tieu_de : '', moTa: v ? v.mo_ta || '' : '', ct: v ? v.chuong_trinh_id || '' : '', ban: v ? v.ban || '' : '',
@@ -263,7 +303,7 @@ async function manBieuMau(vung, id, nguoiSan) {
       oNhap('Ban', { value: st.ban, list: 'vc-ban', maxlength: 80, placeholder: 'Chọn gợi ý hoặc tự gõ', oninput: (e) => { st.ban = e.target.value; } }),
       h('datalist', { id: 'vc-ban' }, BAN_GOI_Y.map(b => h('option', { value: b }))),
       oNhap('Hạn', { type: 'date', value: st.han, required: true, onchange: async (e) => { st.han = e.target.value; await napQuanh(st.han); veCanhBao(); veGoiY(); } }),
-      oChon('Người duyệt', [['', 'Người giao việc'], ...du.nguoi.filter(p => p.ho_ten).sort((a, b) => tenDep(a.ho_ten).localeCompare(tenDep(b.ho_ten), 'vi')).map(p => [p.id, tenDep(p.ho_ten)])], st.duyet, { onchange: (e) => { st.duyet = e.target.value; } })),
+      oChon('Người nghiệm thu', [['', 'Người giao việc'], ...du.nguoi.filter(p => p.ho_ten).sort((a, b) => tenDep(a.ho_ten).localeCompare(tenDep(b.ho_ten), 'vi')).map(p => [p.id, tenDep(p.ho_ten)])], st.duyet, { onchange: (e) => { st.duyet = e.target.value; } })),
     h('div', { class: 'nhan-nhom' }, 'Người nhận · người đầu là người làm chính'),
     h('div', { class: 'nhom vc-nguoi' }, tim, kqEl, chipEl),
     canhBaoEl, goiYEl, luu);

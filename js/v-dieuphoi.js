@@ -78,7 +78,7 @@ function veNutDP(x) {
     h('a', { class: 'nut nho', href: '#viec/moi' }, 'Giao việc'),
     h('button', { type: 'button', class: 'nut phu nho', onclick: () => sheetZalo(x) }, 'Tin nhắc Zalo'),
     h('a', { class: 'nut phu nho', href: '#dieu-phoi/chuong-trinh' }, 'Chương trình'),
-    S.toi && S.toi.la_quan_tri ? h('a', { class: 'nut phu nho', href: '#dieu-phoi/nguoi' }, 'Người điều phối') : null);
+    S.toi && S.toi.la_admin ? h('a', { class: 'nut phu nho', href: '#dieu-phoi/nguoi' }, 'Người điều phối') : null);
 }
 function veLoc(x) {
   const chip = (khoa, nhan, mau) => {
@@ -118,7 +118,7 @@ function sheetZalo(x) {
   const chu = tinNhacZalo(x.du);
   moSheet({ tieuDe: 'Tin nhắc Zalo', noiDung: (than) => {
     const o = h('textarea', { class: 'dp-zalo', readonly: true, rows: 14, 'aria-label': 'Tin nhắc để dán vào Zalo' }, chu);
-    dat(than, h('p', { class: 'dp-phu' }, 'Gom việc trễ hạn, hạn trong 3 ngày tới và việc chờ duyệt. Chép rồi dán vào nhóm Zalo; app không gửi gì ra ngoài.'),
+    dat(than, h('p', { class: 'dp-phu' }, 'Gom việc trễ hạn, hạn trong 3 ngày tới và việc chờ nghiệm thu. Chép rồi dán vào nhóm Zalo; app không gửi gì ra ngoài.'),
       chu ? [o, h('button', { type: 'button', class: 'nut day', style: 'margin-top:12px', onclick: async () => {
         try { await navigator.clipboard.writeText(chu); toast('Đã chép tin nhắn'); } catch (_) { o.focus(); o.select(); toast('Chưa chép được, chọn chữ rồi chép thủ công', true); }
       } }, 'Chép tin nhắn')] : rong('Chưa có việc nào cần nhắc.'));
@@ -255,7 +255,7 @@ function sheetNguoi(x, p) {
 }
 
 /* ---------- C: Bảng điều phối ---------- */
-const COT = [['chua', 'Chưa nhận'], ['dang', 'Đang làm'], ['duyet', 'Chờ duyệt'], ['xong', 'Xong']];
+const COT = [['chua', 'Chưa nhận'], ['dang', 'Đang làm'], ['duyet', 'Chờ nghiệm thu'], ['xong', 'Đã nghiệm thu']];
 function veC(x) {
   const du = x.du, kb = x.khoiBat(), hn = homNay(), bd = congNgay(x.tuan, -7), N = 35;
   const bar = (tu, den, lop, nhan, tieu, mau) => {
@@ -301,7 +301,7 @@ function veC(x) {
     ['Chưa có người nhận', 'tre', mo.filter(v => !v.nguoi.length)],
     ['Có người báo bận', 'tre', mo.filter(v => v.nguoi.some(a => a.co_bao_ban))],
     du.dieu_phoi ? ['Đang giữ từ 3 việc', 'tre', quaTai(du)] : null,
-    ['Chờ duyệt', 'phep', viecs.filter(v => v.trang_thai === 'duyet')]
+    ['Chờ nghiệm thu', 'phep', viecs.filter(v => v.trang_thai === 'duyet')]
   ].filter(Boolean);
   const chuY = h('aside', { class: 'dp-chu-y' }, h('h2', null, 'Cần chú ý'), muc.map(([ten, mau, ds]) => h('div', { class: 'dp-muc' },
     h('span', { class: 'dp-muc-so ' + (ds.length ? mau : '') }, ds.length),
@@ -400,12 +400,13 @@ function sheetMoc(c, xong) {
 /* ---------- #dieu-phoi/nguoi (quản trị) ---------- */
 async function manNguoi(vung) {
   const dau = thanhNho('Người điều phối', '#dieu-phoi', 'Lịch tuần');
-  if (!S.toi || !S.toi.la_quan_tri) { dat(vung, dau, rong('Chỉ quản trị chọn người điều phối.')); return; }
-  const du = chuanBi(await S.db.tongQuan(homNay(), homNay()));
-  const dang = new Set(Array.isArray(S.caiDat.dieu_phoi) ? S.caiDat.dieu_phoi : []);
-  const coVan = (p) => p.cap === 'Ban cố vấn';
+  // Migration 0027 (anh Long 30/11/2026): quản trị chọn người điều phối, kể cả Ban cố vấn; quản trị luôn là điều phối.
+  if (!S.toi || !S.toi.la_admin) { dat(vung, dau, rong('Chỉ quản trị chọn người điều phối.')); return; }
+  const [du0, ds] = await Promise.all([S.db.tongQuan(homNay(), homNay()), S.db.dsDieuPhoi()]);
+  const du = chuanBi(du0), dang = new Set(ds || []);
+  const qt = (p) => p.id === S.toi.id;
   const hang = sapTen(du.nguoi).map(p => {
-    const o = oBat(`${tenDep(p.ho_ten)} · ${[tenKhoi(p.khoi), p.cap].filter(Boolean).join(' · ')}`, { checked: dang.has(p.id) || coVan(p), disabled: coVan(p) });
+    const o = oBat(`${tenDep(p.ho_ten)} · ${[tenKhoi(p.khoi), p.cap].filter(Boolean).join(' · ')}${qt(p) ? ' · quản trị' : ''}`, { checked: dang.has(p.id) || qt(p), disabled: qt(p) });
     o.dataset.ten = (p.ho_ten || '').toLowerCase(); o.dataset.id = p.id;
     return o;
   });
@@ -413,12 +414,10 @@ async function manNguoi(vung) {
     const q = tim.value.trim().toLowerCase(); hang.forEach(o => { o.style.display = !q || o.dataset.ten.includes(q) ? '' : 'none'; });
   } });
   dat(vung, dau,
-    h('p', { class: 'dp-phu' }, 'Quản trị và Ban cố vấn luôn là người điều phối. Chọn thêm các bạn khác (ví dụ các bạn trong Ban chủ nhiệm) để họ giao việc, quản lý chương trình và xem lịch bận từng người.'),
+    h('p', { class: 'dp-phu' }, 'Quản trị luôn là người điều phối. Chọn những ai được giao việc, quản lý chương trình và xem lịch bận từng người, kể cả Ban cố vấn. Người không được chọn vẫn xem lịch tuần, nhận và làm việc như thành viên.'),
     tim, h('div', { class: 'nhom' }, hang),
     h('button', { type: 'button', class: 'nut day', onclick: async () => {
       const chon = hang.filter(o => !o.querySelector('input').disabled && o.querySelector('input').checked).map(o => o.dataset.id);
-      const giu = [...dang].filter(i => !du._nguoi.has(i));   // người đã nghỉ sinh hoạt, không hiện trong danh sách thì giữ nguyên
-      const ids = [...chon, ...giu];
-      if (await thu(() => S.db.datCaiDat('dieu_phoi', ids), 'Đã lưu')) S.caiDat.dieu_phoi = ids;
+      await thu(() => S.db.datDieuPhoi(chon), 'Đã lưu danh sách người điều phối');
     } }, 'Lưu danh sách'));
 }

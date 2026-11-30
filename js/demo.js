@@ -1201,6 +1201,6 @@ export function demo(vai) {
     // Khảo sát thành viên (migration 0021).
     ...khaoSatGia({ tv, me }),
     // Phân công & lịch bận (migration 0026).
-    ...phanCongGia({ tv, buoi, me, caiDat })
+    ...phanCongGia({ tv, buoi, me, caiDat, hd })
   };
 }

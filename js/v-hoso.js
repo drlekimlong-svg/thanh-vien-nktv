@@ -3,10 +3,11 @@ import { S } from './state.js';
 import { h, dat, dong, nhom, moSheet, thu, toast, tenDep, NHA, moTaTV, namHoc, soLieu, soVN, ngay, oNhap, oChon, giaTriNgay, xacNhan } from './ui.js';
 import { moMaCuaToi } from './v-homnay.js';
 import { moDuLieuCuaToi } from './v-dulieu.js';
+import { moChoDiem } from './v-viec.js';
 
 export const BAC = ['Đón Nhận', 'Trưởng thành', 'Trao lại'];
 const TT_NL = { dat: 'Đã đạt', dang_ren: 'Đang rèn luyện', cho: 'Chờ xác nhận', tu_choi: 'Chưa được xác nhận' };
-export const LOAI_HD = { chuyen_de: 'Chuyên đề đã trình bày', chuong_trinh: 'Chương trình đã tổ chức', trao_lai: 'Giờ dạy và mentor', khac: 'Hoạt động khác' };
+export const LOAI_HD = { chuyen_de: 'Chuyên đề đã trình bày', chuong_trinh: 'Chương trình đã tổ chức', trao_lai: 'Giờ dạy và mentor', khac: 'Hoạt động khác', viec: 'Việc CLB đã nghiệm thu' };
 const TT_HD = { cho: 'Chờ xác nhận', dat: 'Đã xác nhận', tu_choi: 'Không xác nhận' };
 
 export const BANG_MINH_HOA = () => S.caiDat.danh_muc_da_duyet === true ? null
@@ -43,7 +44,7 @@ function themHoatDong(sauKhi) {
     }
   },
     h('div', { class: 'nhom' },
-      oChon('Loại', Object.entries(LOAI_HD), 'chuyen_de', { name: 'loai' }),
+      oChon('Loại', Object.entries(LOAI_HD).filter(([k]) => k !== 'viec'), 'chuyen_de', { name: 'loai' }),   // việc CLB chỉ ghi khi được nghiệm thu
       oNhap('Tên hoạt động', { name: 'ten', required: true }),
       oNhap('Ngày', { name: 'ngay', type: 'date', value: giaTriNgay(Date.now()), required: true }),
       oNhap('Số giờ (nếu có)', { name: 'gio', type: 'number', min: 0, step: 0.5, inputmode: 'decimal' }),
@@ -76,9 +77,11 @@ export async function manHoSo(vung, idKhac) {
     tv = ds.find(x => x.id === idKhac);
     if (!tv) throw new Error('Không tìm thấy thành viên này.');
   }
-  const [nl, gn, hd, cc, diem] = await Promise.all([
-    S.db.dsNangLuc(), S.db.ghiNhanCua(tv.id), S.db.hoatDongCua(tv.id), S.db.chuyenCan(tv.id, nam.tu, nam.den), S.db.diemTestCua(tv.id)
+  const [nl, gn, hd, cc, diem, dc] = await Promise.all([
+    S.db.dsNangLuc(), S.db.ghiNhanCua(tv.id), S.db.hoatDongCua(tv.id), S.db.chuyenCan(tv.id, nam.tu, nam.den), S.db.diemTestCua(tv.id),
+    S.db.diemCongCua(tv.id).catch(() => [])   // migration 0027
   ]);
+  const tongDC = dc.reduce((s, x) => s + Number(x.diem), 0);
   const lai = () => manHoSo(vung, idKhac);
   const nha = tv.nha && NHA[tv.nha];
   const dang = nl.filter(x => x.dang_dung);
@@ -120,6 +123,8 @@ export async function manHoSo(vung, idKhac) {
       { so: cc && cc.tong ? Math.round((cc.dung + cc.tre) / cc.tong * 100) + '%' : '–', ten: 'Chuyên cần', phu: cc && cc.tong ? `${cc.dung + cc.tre}/${cc.tong} buổi · ${nam.nhan}` : nam.nhan },
       { so: tinh('chuyen_de').length, ten: 'Chuyên đề đã trình bày' },
       { so: tinh('chuong_trinh').length, ten: 'Chương trình đã tổ chức' },
+      { so: tinh('viec').length, ten: 'Việc CLB đã nghiệm thu' },
+      { so: soVN(tongDC, 1), ten: 'Điểm cộng', phu: dc.length ? dc.length + ' lần' : null },
       { so: soVN(gioTraoLai, 1), ten: 'Giờ dạy và mentor' },
       { so: diemTB === null ? '–' : soVN(diemTB), ten: 'Post-test', phu: `Điểm trung bình, ${diem.length} bài` }
     ]),
@@ -130,8 +135,15 @@ export async function manHoSo(vung, idKhac) {
     nhom(h('span', { style: 'display:contents' }, 'Hành trình hoạt động', laToi ? h('button', { class: 'nut-chu', type: 'button', onclick: () => themHoatDong(lai) }, 'Thêm') : null),
       hd.length ? hd.map(x => dong({
         tieu: x.ten, phu: `${LOAI_HD[x.loai]} · ${ngay(x.ngay)}` + (x.so_gio ? ` · ${soVN(x.so_gio, 1)} giờ` : '') + (x.phan_hoi ? ' · Phản hồi: ' + x.phan_hoi : ''),
-        sau: h('span', { class: 'the-nhan ' + x.trang_thai }, TT_HD[x.trang_thai]), href: x.lien_ket || null, target: x.lien_ket ? '_blank' : null, muiTen: false
+        sau: h('span', { class: 'the-nhan ' + x.trang_thai }, TT_HD[x.trang_thai]), href: x.viec_id ? '#viec/' + x.viec_id : x.lien_ket || null, target: !x.viec_id && x.lien_ket ? '_blank' : null, muiTen: false
       })) : dong({ tieu: 'Chưa có hoạt động nào được ghi.' })),
+    dc.length || (S.toi.la_quan_tri && !laToi) ? nhom(h('span', { style: 'display:contents' }, 'Điểm cộng', S.toi.la_quan_tri && !laToi
+        ? h('button', { class: 'nut-chu', type: 'button', onclick: () => moChoDiem({ nguoi: [{ id: tv.id, ho_ten: tv.ho_ten }], viecId: null, sau: lai }) }, 'Cho điểm') : null),
+      dc.length ? dc.map(x => dong({
+        tieu: x.ly_do, phu: [ngay(x.luc), x.cho_boi_ten ? 'cho bởi ' + tenDep(x.cho_boi_ten) : null, x.nha ? 'cộng cho nhà ' + x.nha : 'không cộng vào nhà'].filter(Boolean).join(' · '),
+        sau: h('span', { class: 'the-nhan dat' }, '+' + soVN(x.diem, 1)), muiTen: false,
+        onclick: x.xoa_duoc ? async () => { if (await xacNhan({ tieuDe: 'Xóa điểm cộng này?', chu: `+${soVN(x.diem, 1)} · ${x.ly_do}`, nut: 'Xóa', nguy: true }) && await thu(() => S.db.xoaDiemCong(x.id), 'Đã xóa')) lai(); } : null
+      })) : dong({ tieu: 'Chưa có điểm cộng.', muiTen: false })) : null,
     diem.length ? nhom('Post-test đã làm', diem.slice(0, 12).map(x => dong({ tieu: x.bai_test ? x.bai_test.tieu_de : 'Bài post-test', phu: ngay(x.nop_luc), sau: soVN(x.diem) }))) : null,
     laToi ? nhom('Tài khoản',
       dong({ tieu: 'Mã điểm danh của tôi', onclick: moMaCuaToi }),
