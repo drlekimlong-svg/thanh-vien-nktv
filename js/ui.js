@@ -48,6 +48,7 @@ const SVG = {
   dong_ho: '<circle cx="12" cy="12" r="9" fill="currentColor"/><path d="M12 7.2V12l3.2 2" stroke="var(--tab-nen, #fff)" stroke-width="2" stroke-linecap="round" fill="none"/>',
   xuc_xac: '<rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="currentColor"/><g fill="var(--tab-nen, #fff)"><circle cx="8.3" cy="8.3" r="1.6"/><circle cx="15.7" cy="8.3" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="8.3" cy="15.7" r="1.6"/><circle cx="15.7" cy="15.7" r="1.6"/></g>',
   khien: '<path d="M12 2.8 4.5 5.6v5.6c0 4.8 3.2 8.6 7.5 10 4.3-1.4 7.5-5.2 7.5-10V5.6Z" fill="currentColor"/><path d="m8.8 12 2.2 2.2 4.2-4.4" stroke="var(--tab-nen, #fff)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
+  banh: '<path d="M4 20.5h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M5 20v-6.2c0-1 .8-1.8 1.8-1.8h10.4c1 0 1.8.8 1.8 1.8V20z" fill="currentColor"/><path d="M5 15.4c1.2 1 2.3 1 3.5 0s2.3-1 3.5 0 2.3 1 3.5 0 2.3-1 3.5 0" stroke="var(--tab-nen, #fff)" stroke-width="1.4" fill="none"/><path d="M12 12V8.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 3.4c1.2 1.3 1.6 2.3.9 3.1a1.2 1.2 0 0 1-1.8 0c-.7-.8-.3-1.8.9-3.1z" fill="currentColor"/>',
   mui: '<path d="m1.500 1.500 5.500 5.500-5.500 5.500" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>'
 };
 export function bieuTuong(ten) {

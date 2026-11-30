@@ -42,6 +42,27 @@ export function phanCongGia({ tv, buoi, me, hd }) {
   ];
   const boQua = [{ lich_ban_id: lich[4].id, thanh_vien_id: 't15' }];   // t15 học lại, tắt lịch thi Y3
 
+  // 0028: lịch cố định của CLB và sinh nhật (chỉ ngày, tháng). Sinh nhật giả rơi vào tuần này và tuần sau.
+  const C = (o) => Object.assign({ id: id('n'), ghi_chu: null, lap: 'khong', lap_thu: null, lap_den: null, ca: null, gio: null, nghi: [] }, o);
+  const ngayClb = [
+    C({ loai: 'sinh_hoat', ten: 'Sinh hoạt CLB', ghi_chu: 'Chủ nhật hằng tuần.', ngay: N(-7), lap: 'tuan', lap_thu: [7], ca: [1], gio: '15:00–18:00', nghi: [{ ngay: N(13), ly_do: 'Nghỉ lễ' }] }),
+    C({ loai: 'tap_huan', ten: 'Tập huấn Junior', ghi_chu: 'Thứ Tư hằng tuần.', ngay: N(2), lap: 'tuan', lap_thu: [3], lap_den: N(51) }),
+    C({ loai: 'ky_niem', ten: 'Sinh nhật CLB', ghi_chu: 'Thành lập 06/08/2015.', ngay: '2015-08-06', lap: 'nam' }),
+    C({ loai: 'ky_niem', ten: 'Kỷ niệm giả trong tuần', ghi_chu: 'Dữ liệu giả để thấy kỷ niệm trên lịch.', ngay: congNgay(N(4), -365 * 5 - 1), lap: 'nam' }),
+    C({ loai: 'le', ten: 'Ngày Nhà giáo Việt Nam', ngay: '2026-11-20', lap: 'nam' }),
+    C({ loai: 'le', ten: 'Ngày lễ giả trong tuần', ngay: N(5), lap: 'khong' })
+  ];
+  const sn = {};
+  [['t2', 2], ['t5', 4], ['t9', 4], ['t12', 9], ['t0', 1]].forEach(([t, k]) => { const d = N(k); sn[t] = { ngay: Number(d.slice(8)), thang: Number(d.slice(5, 7)), an: false }; });
+  const nhuan = (y) => y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+  const ngayNam = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(m === 2 && d === 29 && !nhuan(y) ? 28 : d).padStart(2, '0')}`;
+  const traiNgayClb = (c, tu, den) => {
+    if (c.lap === 'khong') return c.ngay >= tu && c.ngay <= den ? [c.ngay] : [];
+    if (c.lap === 'tuan') { const ds = []; for (let d = c.ngay > tu ? c.ngay : tu; d <= den && (!c.lap_den || d <= c.lap_den); d = congNgay(d, 1)) if (c.lap_thu.includes(thuISO(d))) ds.push(d); return ds; }
+    const ds = []; for (let y = Number(tu.slice(0, 4)); y <= Number(den.slice(0, 4)); y++) { const d = ngayNam(y, Number(c.ngay.slice(5, 7)), Number(c.ngay.slice(8))); if (d >= tu && d >= c.ngay && d <= den) ds.push(d); }
+    return ds;
+  };
+
   const V = (o) => Object.assign({ id: id('v'), mo_ta: null, chuong_trinh_id: null, ban: null, tien_do: 0, nguoi_duyet: null, tao_boi: 't0', tao_luc: new Date(Date.now() - 3 * 864e5).toISOString(), xong_luc: null }, o);
   const viec = [
     V({ tieu_de: 'Đặt hội trường buổi lý thuyết', chuong_trinh_id: 'c1', ban: 'Ban tổ chức', han: H(-1), trang_thai: 'xong', tien_do: 100 }),
@@ -101,7 +122,7 @@ export function phanCongGia({ tv, buoi, me, hd }) {
     async phanCongCuaToi() {
       await cho(); if (!laTv()) return null;
       const t = me();
-      return { khoi: khoi[t.id] || null, dieu_phoi: dp(), viec: viec.map(v => {
+      return { khoi: khoi[t.id] || null, dieu_phoi: dp(), sinh_ngay: (sn[t.id] || {}).ngay ?? null, sinh_thang: (sn[t.id] || {}).thang ?? null, an_sinh_nhat: !!(sn[t.id] || {}).an, viec: viec.map(v => {
         const vai = laLam(v) && ['chua', 'dang', 'duyet'].includes(v.trang_thai) ? 'lam' : duyetBoi(v) === t.id && v.trang_thai === 'duyet' ? 'duyet' : null;
         return vai && { vai, viec: viecJson(v, dp()) };
       }).filter(Boolean).sort((a, b) => a.viec.han.localeCompare(b.viec.han)) };
@@ -126,7 +147,16 @@ export function phanCongGia({ tv, buoi, me, hd }) {
         bo_qua: boQua.map(b => ({ lich_ban_id: b.lich_ban_id, nguoi: an(b.thanh_vien_id) })),
         buoi: buoi.filter(b => !b.dot_id).filter(b => { const n = homNayCua(b.bat_dau); return n >= tu && n <= den; }).map(b => ({ id: b.id, ten: b.ten, bat_dau: b.bat_dau, ket_thuc: b.ket_thuc, dia_diem: b.dia_diem })),
         chuong_trinh: ct.filter(c => !c.an || d).map(c => Object.assign({}, c)),
-        viec: viec.filter(v => ['chua', 'dang', 'duyet'].includes(v.trang_thai) || (v.trang_thai === 'xong' && v.han >= tu && v.han <= den)).map(v => viecJson(v, d))
+        viec: viec.filter(v => ['chua', 'dang', 'duyet'].includes(v.trang_thai) || (v.trang_thai === 'xong' && v.han >= tu && v.han <= den)).map(v => viecJson(v, d)),
+        ngay_clb: ngayClb.flatMap(c => traiNgayClb(c, tu, den).map(ngay => {
+          const n = c.nghi.find(x => x.ngay === ngay);
+          return { id: c.id, loai: c.loai, ten: c.ten, ghi_chu: c.ghi_chu, ngay, ca: c.ca, gio: c.gio, lap: c.lap,
+            so_nam: c.lap === 'nam' ? Number(ngay.slice(0, 4)) - Number(c.ngay.slice(0, 4)) : null, nghi: !!n, ly_do_nghi: n ? n.ly_do : null };
+        })).sort((a, b) => a.ngay.localeCompare(b.ngay)),
+        sinh_nhat: tvHd().filter(t => sn[t.id] && !sn[t.id].an).flatMap(t => {
+          const ds = []; for (let y = Number(tu.slice(0, 4)); y <= Number(den.slice(0, 4)); y++) { const g = ngayNam(y, sn[t.id].thang, sn[t.id].ngay); if (g >= tu && g <= den) ds.push({ ngay: g, ten: t.ho_ten, nha: t.nha, la_toi: t.id === toi }); }
+          return ds;
+        }).sort((a, b) => a.ngay.localeCompare(b.ngay))
       };
     },
     async xemViec(i) {
@@ -256,6 +286,45 @@ export function phanCongGia({ tv, buoi, me, hd }) {
       if (tvId !== me().id && !laQT()) return [];
       return diemCong.filter(d => d.thanh_vien_id === tvId).sort((a, b) => b.luc.localeCompare(a.luc))
         .map(d => Object.assign({}, d, { cho_boi_ten: ten(d.cho_boi), xoa_duoc: laQT() }));
+    },
+    // Migration 0028
+    async dsNgayClb() { await cho(); canTv(); return ngayClb.map(c => Object.assign({}, c, { nghi: c.nghi.slice() })); },
+    async luuNgayClb(i, p) {
+      await cho(); if (!dp()) loi('Chỉ người điều phối sửa lịch cố định của CLB');
+      if (!(p.ten || '').trim()) loi('Nhập tên');
+      if (!p.ngay) loi('Chọn ngày');
+      const lap = p.lap || 'khong';
+      if (lap === 'tuan' && !(p.lap_thu || []).length) loi('Chọn các thứ lặp trong tuần');
+      if (lap === 'tuan' && p.lap_den && p.lap_den < p.ngay) loi('Thông tin chưa hợp lệ (ngày cuối phải sau ngày đầu, ca và thứ phải đúng)');
+      const o = { loai: p.loai || 'khac', ten: p.ten.trim(), ghi_chu: (p.ghi_chu || '').trim() || null, ngay: p.ngay, lap,
+        lap_thu: lap === 'tuan' ? [...new Set(p.lap_thu)].sort() : null, lap_den: lap === 'tuan' ? p.lap_den || null : null,
+        ca: p.ca && p.ca.length ? [...new Set(p.ca)].sort() : null, gio: (p.gio || '').trim() || null };
+      if (!i) { const c = C(o); ngayClb.push(c); return c.id; }
+      const c = ngayClb.find(x => x.id === i) || loi('Không tìm thấy mục này'); Object.assign(c, o); return c.id;
+    },
+    async xoaNgayClb(i) {
+      await cho(); if (!dp()) loi('Chỉ người điều phối sửa lịch cố định của CLB');
+      const k = ngayClb.findIndex(x => x.id === i); if (k < 0) loi('Không tìm thấy mục này'); ngayClb.splice(k, 1);
+    },
+    async nghiNgayClb(i, ngay, lyDo, nghi) {
+      await cho(); if (!dp()) loi('Chỉ người điều phối sửa lịch cố định của CLB');
+      const c = ngayClb.find(x => x.id === i) || loi('Không tìm thấy mục này');
+      if (c.lap === 'khong') loi('Chỉ đánh dấu nghỉ cho lịch lặp; lịch một lần thì xóa');
+      c.nghi = c.nghi.filter(x => x.ngay !== ngay); if (nghi) c.nghi.push({ ngay, ly_do: (lyDo || '').trim().slice(0, 120) || null });
+    },
+    async datSinhNhat(tvId, ngay, thang, an) {
+      await cho(); canTv();
+      const ai = tvId || me().id;
+      if (ai !== me().id && me().vai_tro !== 'quan_tri') loi('Chỉ quản trị sửa sinh nhật của người khác');
+      if ((ngay == null) !== (thang == null)) loi('Chọn cả ngày và tháng');
+      if (ngay != null && !(thang >= 1 && thang <= 12 && ngay >= 1 && ngay <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][thang - 1])) loi('Ngày sinh nhật không hợp lệ');
+      const cu = sn[ai] || { an: false };
+      sn[ai] = { ngay, thang, an: an == null ? cu.an : !!an };
+    },
+    async datSinhNhatNhieu(ds) {
+      await cho(); if (me().vai_tro !== 'quan_tri') loi('Chỉ quản trị nạp danh sách sinh nhật');
+      let so = 0; (ds || []).forEach(x => { if (tv.some(t => t.id === x.id)) { sn[x.id] = { ngay: x.ngay, thang: x.thang, an: (sn[x.id] || {}).an || false }; so++; } });
+      return so;
     },
     async diemCongNha(tu, den) {
       await cho();

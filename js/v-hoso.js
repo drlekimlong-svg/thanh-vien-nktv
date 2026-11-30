@@ -68,6 +68,28 @@ function doiMatKhau() {
   const s = moSheet({ tieuDe: 'Đổi mật khẩu', noiDung: f });
 }
 
+/** Sinh nhật của mình (migration 0028): chỉ ngày và tháng; ẩn được khỏi Lịch tuần của CLB. */
+function suaSinhNhat(pc, sauKhi) {
+  let ngayS = pc.sinh_ngay || '', thangS = pc.sinh_thang || '', hien = !pc.an_sinh_nhat;
+  const so = (n) => Array.from({ length: n }, (_, i) => [String(i + 1), String(i + 1).padStart(2, '0')]);
+  const s = moSheet({
+    tieuDe: 'Sinh nhật của tôi', noiDung: h('div', null,
+      h('div', { class: 'nhom' },
+        oChon('Ngày', [['', 'Chọn ngày'], ...so(31)], ngayS, { onchange: (e) => { ngayS = e.target.value; } }),
+        oChon('Tháng', [['', 'Chọn tháng'], ...so(12)], thangS, { onchange: (e) => { thangS = e.target.value; } })),
+      h('div', { class: 'nhom' }, h('label', { class: 'o o-ngang' }, h('span', null, 'Hiện trên lịch CLB'),
+        h('input', { type: 'checkbox', checked: hien, onchange: (e) => { hien = e.target.checked; } }))),
+      h('p', { class: 'chu-nho', style: 'margin:-6px 0 14px' }, 'App chỉ lưu ngày và tháng, không lưu năm sinh. Khi hiện trên lịch, thành viên CLB thấy họ tên bạn vào ngày sinh nhật.'),
+      h('button', { class: 'nut day', type: 'button', onclick: async () => {
+        if (!ngayS || !thangS) return toast('Chọn cả ngày và tháng.', true);
+        if (await thu(() => S.db.datSinhNhat(null, Number(ngayS), Number(thangS), !hien), 'Đã lưu sinh nhật')) { s.dong(); sauKhi(); }
+      } }, 'Lưu'),
+      pc.sinh_ngay ? h('button', { class: 'nut phu day', type: 'button', style: 'margin-top:10px', onclick: async () => {
+        if (await thu(() => S.db.datSinhNhat(null, null, null, null), 'Đã xóa sinh nhật')) { s.dong(); sauKhi(); }
+      } }, 'Xóa sinh nhật') : null)
+  });
+}
+
 export async function manHoSo(vung, idKhac) {
   const nam = namHoc();
   const laToi = !idKhac || idKhac === S.toi.id;
@@ -77,9 +99,10 @@ export async function manHoSo(vung, idKhac) {
     tv = ds.find(x => x.id === idKhac);
     if (!tv) throw new Error('Không tìm thấy thành viên này.');
   }
-  const [nl, gn, hd, cc, diem, dc] = await Promise.all([
+  const [nl, gn, hd, cc, diem, dc, pc] = await Promise.all([
     S.db.dsNangLuc(), S.db.ghiNhanCua(tv.id), S.db.hoatDongCua(tv.id), S.db.chuyenCan(tv.id, nam.tu, nam.den), S.db.diemTestCua(tv.id),
-    S.db.diemCongCua(tv.id).catch(() => [])   // migration 0027
+    S.db.diemCongCua(tv.id).catch(() => []),   // migration 0027
+    laToi ? S.db.phanCongCuaToi().catch(() => null) : null   // sinh nhật của mình (migration 0028)
   ]);
   const tongDC = dc.reduce((s, x) => s + Number(x.diem), 0);
   const lai = () => manHoSo(vung, idKhac);
@@ -147,6 +170,8 @@ export async function manHoSo(vung, idKhac) {
     diem.length ? nhom('Post-test đã làm', diem.slice(0, 12).map(x => dong({ tieu: x.bai_test ? x.bai_test.tieu_de : 'Bài post-test', phu: ngay(x.nop_luc), sau: soVN(x.diem) }))) : null,
     laToi ? nhom('Tài khoản',
       dong({ tieu: 'Mã điểm danh của tôi', onclick: moMaCuaToi }),
+      pc ? dong({ tieu: 'Sinh nhật', onclick: () => suaSinhNhat(pc, lai),
+        phu: pc.sinh_ngay ? `${String(pc.sinh_ngay).padStart(2, '0')}/${String(pc.sinh_thang).padStart(2, '0')} · ${pc.an_sinh_nhat ? 'đang ẩn trên lịch CLB' : 'hiện trên lịch CLB'}` : 'Chưa có · thêm để CLB chúc mừng bạn' }) : null,
       dong({ tieu: 'Đổi mật khẩu', onclick: doiMatKhau }),
       dong({ tieu: 'Dữ liệu của tôi', phu: 'Thông báo, lời đồng ý, gửi yêu cầu xem, sửa, xóa', onclick: moDuLieuCuaToi }),
       h('button', {

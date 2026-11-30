@@ -10,6 +10,9 @@ export const LOAI_BAN = { thi: 'Thi', lam_sang: 'Lâm sàng', truc: 'Trực', ri
 export const UU_TIEN = ['thi', 'truc', 'lam_sang', 'rieng', 'ban'];   // ô có nhiều bận thì hiện loại đứng trước
 export const TT_VIEC = { chua: 'Chưa nhận', dang: 'Đang làm', duyet: 'Chờ nghiệm thu', xong: 'Đã nghiệm thu', huy: 'Đã hủy' };
 export const MAU_CT = { xanh: '#1D5C42', lam: '#2B5C9E', tim: '#7A3E6A', cam: '#A86200', hong: '#B0476A', xam: '#5F6E7C' };
+export const LOAI_NGAY_CLB = { sinh_hoat: 'Sinh hoạt', tap_huan: 'Tập huấn', ky_niem: 'Kỷ niệm CLB', le: 'Ngày lễ, ngày của cả nước', khac: 'Khác' };
+/** Tên hiện của một lần xảy ra trong du.ngay_clb: kỷ niệm lặp năm kèm số năm ("Sinh nhật CLB · 11 năm"). */
+export const tenNgayClb = (x) => x.ten + (x.loai === 'ky_niem' && x.so_nam > 0 ? ` · ${x.so_nam} năm` : '');
 export const BAN_GOI_Y = ['Ban chủ nhiệm', 'Ban cố vấn', 'Ban Nhân sự', 'Ban Chuyên môn', 'Ban Đối ngoại', 'Ban tổ chức'];
 const THU = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 

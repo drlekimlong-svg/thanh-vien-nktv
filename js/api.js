@@ -224,6 +224,13 @@ export const api = {
   xoaDiemCong: (id) => rpc('xoa_diem_cong', { p_id: id }),
   diemCongCua: (tv) => rpc('diem_cong_cua', { p_tv: tv }),
   diemCongNha: (tu, den) => rpc('diem_cong_nha', { p_tu: tu, p_den: den }),
+  // Migration 0028: lịch cố định của CLB (ngày CLB, kỷ niệm, ngày lễ) và sinh nhật (chỉ ngày, tháng).
+  dsNgayClb: () => rpc('ds_ngay_clb'),
+  luuNgayClb: (id, p) => rpc('luu_ngay_clb', { p_id: id || null, p }),
+  xoaNgayClb: (id) => rpc('xoa_ngay_clb', { p_id: id }),
+  nghiNgayClb: (id, ngay, lyDo, nghi) => rpc('nghi_ngay_clb', { p_id: id, p_ngay: ngay, p_ly_do: lyDo || null, p_nghi: !!nghi }),
+  datSinhNhat: (tv, ngay, thang, an) => rpc('dat_sinh_nhat', { p_tv: tv || null, p_ngay: ngay ?? null, p_thang: thang ?? null, p_an: an ?? null }),
+  datSinhNhatNhieu: (ds) => rpc('dat_sinh_nhat_nhieu', { p_ds: ds }),
 
   /* Đợt tập huấn và học viên (migration 0013). Danh sách học viên, hồ sơ và mã kích hoạt
      chỉ đi qua hàm: hai bảng dot_hoc_vien, hv_ho_so không mở cho trình duyệt. */

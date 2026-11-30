@@ -1,9 +1,10 @@
 // Lịch tuần & phân công (đặc tả mục 4): A lịch tuần, B người × ngày, C bảng điều phối, cộng #dieu-phoi/chuong-trinh và #dieu-phoi/nguoi.
 // Dữ liệu một lần mỗi tuần (tongQuan 5 tuần); bật tắt chip chỉ vẽ lại, không gọi máy chủ.
-import { h, dat, dong, oNhap, oBat, moSheet, xacNhan, thu, toast, rong, dangTai, tenDep, phanDoan, gio, giaTriNgay } from './ui.js';
+import { h, dat, dong, oNhap, oChon, oBat, moSheet, xacNhan, thu, toast, rong, dangTai, tenDep, phanDoan, gio, giaTriNgay, bieuTuong, boDau } from './ui.js';
+import { chuanMa } from './api.js';
 import { S } from './state.js';
 import { thanhNho } from './v-quanly.js';
-import { KHOI, CHUA_KHOI, tenKhoi, CA, LOAI_BAN, UU_TIEN, TT_VIEC, MAU_CT, homNay, congNgay, cachNgay, thuISO, dauTuan, tenThu, ngayNgan, thuNgay, tuanCua,
+import { KHOI, CHUA_KHOI, tenKhoi, CA, LOAI_BAN, LOAI_NGAY_CLB, tenNgayClb, UU_TIEN, TT_VIEC, MAU_CT, homNay, congNgay, cachNgay, thuISO, dauTuan, tenThu, ngayNgan, thuNgay, tuanCua,
   caCuaGio, chuanBi, lichNgay, mauCT, banCua, conRanh, viecMo, treHan, xungThi, quaTai, tinNhacZalo } from './phan-cong-chung.js';
 
 /* ---------- Tiện ích nhỏ ---------- */
@@ -24,6 +25,33 @@ function gopNgay(ds) {
   for (const d of [...new Set(ds)].sort()) { const cu = kq[kq.length - 1]; if (cu && cachNgay(cu[1], d) <= 1) cu[1] = d; else kq.push([d, d]); }
   return kq;
 }
+/** Lịch cố định của CLB (0028). Khóa chip: ngay_clb (sinh hoạt, tập huấn, khác), le (kỷ niệm, ngày lễ), sinh_nhat. */
+const KHOA_CLB = { ky_niem: 'le', le: 'le' };
+const caClb = (n) => n.ca && n.ca.length ? n.ca : null;
+/** Mục ngày CLB đang hiện ở một ngày: theo chip lọc; mục sinh hoạt ẩn khi ngày đó đã có buổi thật (du.buoi). */
+function clbNgay(x, iso) {
+  const coBuoi = x.du.buoi.some(b => giaTriNgay(b.bat_dau) === iso);
+  return x.du.ngay_clb.filter(n => n.ngay === iso && !x.tat.has(KHOA_CLB[n.loai] || 'ngay_clb') && !(n.loai === 'sinh_hoat' && coBuoi));
+}
+const lichClb = (x, iso) => clbNgay(x, iso).filter(n => !KHOA_CLB[n.loai]);
+const dipClb = (x, iso) => clbNgay(x, iso).filter(n => KHOA_CLB[n.loai]);
+const snNgay = (x, iso) => x.tat.has('sinh_nhat') ? [] : x.du.sinh_nhat.filter(s => s.ngay === iso);
+const tenSn = (ds) => 'Sinh nhật: ' + ds.map(s => tenDep(s.ten)).join(', ');
+const tieuClb = (n) => tenNgayClb(n) + (n.gio ? ' · ' + n.gio : '') + (n.nghi ? ' · Nghỉ' + (n.ly_do_nghi ? ': ' + n.ly_do_nghi : '') : '') + (n.ghi_chu ? ' (' + n.ghi_chu + ')' : '');
+function nhanClb(n) {
+  const kn = n.loai === 'ky_niem', le = n.loai === 'le';
+  return h('div', { class: 'dp-sk dp-clb ' + (kn ? 'kn' : le ? 'le' : 'lich') + (n.nghi ? ' nghi' : ''), title: tieuClb(n) },
+    n.gio && !n.nghi ? h('b', null, n.gio) : null, h('span', { class: 'dp-clb-ten' }, tenNgayClb(n)),
+    n.nghi ? h('span', { class: 'dp-clb-nghi' }, 'Nghỉ' + (n.ly_do_nghi ? ' · ' + n.ly_do_nghi : '')) : null);
+}
+function nutSn(x, iso, ds) {
+  return h('button', { type: 'button', class: 'dp-sk dp-bam dp-sn' + (ds.some(s => s.la_toi) ? ' toi' : ''), title: tenSn(ds), onclick: () => sheetSn(iso, ds) },
+    bieuTuong('banh'), h('b', null, ds.length), ' sinh nhật');
+}
+function sheetSn(iso, ds) {
+  moSheet({ tieuDe: `${thuNgay(iso)} · Sinh nhật`, noiDung: h('div', { class: 'nhom' }, ds.map(s =>
+    dong({ tieu: tenDep(s.ten) || 'Thành viên', phu: s.nha ? 'Nhà ' + s.nha : 'Chưa xếp nhà', sau: s.la_toi ? 'Bạn' : null }))) });
+}
 const viecHien = (x) => x.du.viec.filter(v => !v.chuong_trinh_id || !x.tat.has('ct:' + v.chuong_trinh_id));
 const tenCa = (ca) => ca.map(c => CA[c]).join(', ');
 
@@ -32,6 +60,8 @@ export async function manDieuPhoi(vung, con = []) {
   const mot = con[0];
   if (mot === 'chuong-trinh') return manChuongTrinh(vung);
   if (mot === 'nguoi') return manNguoi(vung);
+  if (mot === 'ngay-clb') return manNgayClb(vung);
+  if (mot === 'sinh-nhat') return manSinhNhat(vung);
   return manChinh(vung, mot);
 }
 
@@ -78,6 +108,8 @@ function veNutDP(x) {
     h('a', { class: 'nut nho', href: '#viec/moi' }, 'Giao việc'),
     h('button', { type: 'button', class: 'nut phu nho', onclick: () => sheetZalo(x) }, 'Tin nhắc Zalo'),
     h('a', { class: 'nut phu nho', href: '#dieu-phoi/chuong-trinh' }, 'Chương trình'),
+    h('a', { class: 'nut phu nho', href: '#dieu-phoi/ngay-clb' }, 'Lịch cố định'),
+    S.toi && S.toi.la_admin ? h('a', { class: 'nut phu nho', href: '#dieu-phoi/sinh-nhat' }, 'Sinh nhật') : null,
     S.toi && S.toi.la_admin ? h('a', { class: 'nut phu nho', href: '#dieu-phoi/nguoi' }, 'Người điều phối') : null);
 }
 function veLoc(x) {
@@ -93,7 +125,8 @@ function veLoc(x) {
   return h('div', { class: 'dp-loc' },
     nhomLoc('Khối', DANH_KHOI.filter(k => k !== CHUA_KHOI || coChua || x.tat.has(k)).map(k => chip(k, tenKhoi(k)))),
     nhomLoc('Chương trình', x.du.chuong_trinh.map(c => chip('ct:' + c.id, c.ten, MAU_CT[c.mau] || MAU_CT.xam)), chip('buoi', 'Sinh hoạt CLB', 'var(--chinh)')),
-    nhomLoc('Khác', chip('viec', 'Hạn việc', 'var(--chu)'), chip('ca_nhan', 'Bận cá nhân', 'var(--tre)')));
+    nhomLoc('Khác', chip('viec', 'Hạn việc', 'var(--chu)'), chip('ca_nhan', 'Bận cá nhân', 'var(--tre)'),
+      chip('ngay_clb', 'Lịch CLB', 'var(--chinh)'), chip('le', 'Kỷ niệm, ngày lễ', 'var(--chu-2)'), chip('sinh_nhat', 'Sinh nhật', 'var(--vang)')));
 }
 function veChua(x) {
   const ds = x.du.dieu_phoi ? x.du.nguoi.filter(p => p.khoi === CHUA_KHOI) : [];
@@ -136,6 +169,9 @@ function veA(x) {
 
   const luoi = h('div', { class: 'dp-luoi' }, h('div', { class: 'dp-goc' }),
     ngay.map((iso, i) => h('div', { class: cls(i, 'dp-dn' + (iso === hn ? ' hn' : '')) }, h('span', null, tenThu(iso)), h('b', null, iso.slice(8) + '/' + iso.slice(5, 7)))),
+    h('div', { class: 'dp-nhan-ca' }, 'Cả ngày'),
+    ngay.map((iso, i) => { const sn = snNgay(x, iso); return h('div', { class: cls(i, 'dp-cn-o') }, sn.length ? nutSn(x, iso, sn) : null,
+      clbNgay(x, iso).filter(n => !caClb(n)).map(nhanClb)); }),
     h('div', { class: 'dp-nhan-ca' }, 'Hạn'),
     ngay.map((iso, i) => h('div', { class: cls(i, 'dp-han-o') }, viecs.filter(v => v.han === iso).map(v =>
       h('button', { type: 'button', class: 'dp-han' + (treHan(v, hn) ? ' tre' : v.trang_thai === 'xong' ? ' xong' : ''), style: '--c:' + (v.chuong_trinh_id ? mauCT(du, v.chuong_trinh_id) : 'var(--chu-2)'), title: v.tieu_de, onclick: diDen('#viec/' + v.id) }, v.tieu_de)))),
@@ -159,6 +195,7 @@ function oCa(x, iso, ca, kb, lop) {
   });
   if (!x.tat.has('buoi')) du.buoi.filter(b => giaTriNgay(b.bat_dau) === iso && caCuaGio(b.bat_dau) === ca).forEach(b =>
     o.append(h('div', { class: 'dp-sk dp-buoi', title: b.ten + (b.dia_diem ? ' · ' + b.dia_diem : '') }, h('b', null, gio(b.bat_dau)), b.ten)));
+  clbNgay(x, iso).filter(n => caClb(n) && caClb(n).includes(ca)).forEach(n => o.append(nhanClb(n)));
   if (!x.tat.has('ca_nhan')) {
     const cn = ls.filter(l => l.pham_vi === 'ca_nhan' && kb.has((du._nguoi.get(l.nguoi) || { khoi: CHUA_KHOI }).khoi));
     const them = (ds, nhan, lop2) => {
@@ -205,11 +242,19 @@ function veB(x) {
 
   const t = h('table', { class: 'dp-b' });
   t.append(h('thead', null,
-    h('tr', null, h('th', { class: 'ten' }, 'Thành viên'), ngay.map(iso => h('th', { colspan: 3, class: 'ngay' + (iso === hn ? ' hn' : '') }, thuNgay(iso)))),
+    h('tr', null, h('th', { class: 'ten' }, 'Thành viên'), ngay.map(iso => h('th', { colspan: 3, class: 'ngay' + (iso === hn ? ' hn' : '') }, thuNgay(iso), dauNgayB(x, iso)))),
     h('tr', { class: 'ca' }, h('th', { class: 'ten' }), o21((iso, c) => h('th', { class: cls(c) }, CA[c][0])))));
   const tb = h('tbody');
   t.append(tb);
 
+  if (!x.tat.has('ngay_clb')) {
+    const muc = (iso) => [...lichClb(x, iso), ...(x.tat.has('buoi') ? [] : du.buoi.filter(b => giaTriNgay(b.bat_dau) === iso).map(b => ({ ten: b.ten, ca: [caCuaGio(b.bat_dau)] })))];
+    tb.append(h('tr', { class: 'ct' }, h('th', { class: 'ten' }, h('i', { class: 'dp-cham', style: '--c:var(--chinh)' }), 'Lịch CLB'), o21((iso, ca) => {
+      const m = muc(iso), phu = (k) => m.filter(n => !caClb(n) || caClb(n).includes(k)), co = phu(ca), dau = co.length && ![...Array(ca).keys()].some(k => phu(k).length);
+      return h('td', { class: cls(ca, 'moc' + (co.length ? ' co' : '') + (co.length && co.every(n => n.nghi) ? ' nghi' : '')), style: '--c:var(--chinh)',
+        title: co.length ? co.map(n => n.nghi ? n.ten + ' · Nghỉ' + (n.ly_do_nghi ? ': ' + n.ly_do_nghi : '') : n.ten + (n.gio ? ' · ' + n.gio : '')).join('; ') : null }, dau ? h('span', null, co[0].ten) : null);
+    })));
+  }
   du.chuong_trinh.filter(c => !x.tat.has('ct:' + c.id) && c.tu_ngay <= ngay[6] && c.den_ngay >= ngay[0]).forEach(c => {
     const mau = MAU_CT[c.mau] || MAU_CT.xam;
     tb.append(h('tr', { class: 'ct' }, h('th', { class: 'ten' }, h('i', { class: 'dp-cham', style: '--c:' + mau }), c.ten), o21((iso, ca) => {
@@ -246,6 +291,12 @@ function veB(x) {
     h('div', { class: 'dp-chu-giai' }, gc('thi', 'Thi'), gc('lam_sang', 'Lâm sàng'), gc('truc', 'Trực'), gc('rieng', 'Việc riêng'),
       h('span', null, h('i', { class: 'dp-hv tinh' }), 'Hạn việc (đỏ: hạn sát lịch thi)')));
 }
+function dauNgayB(x, iso) {
+  const sn = snNgay(x, iso), dip = dipClb(x, iso);
+  if (!sn.length && !dip.length) return null;
+  return h('span', { class: 'dp-ngay-dau' }, sn.length ? h('span', { class: 'dp-sn-nho', title: tenSn(sn) }, bieuTuong('banh'), sn.length) : null,
+    dip.map(n => h('i', { class: 'dp-kn-nho ' + (n.loai === 'ky_niem' ? 'ky' : 'le'), title: tenNgayClb(n) })));
+}
 function sheetNguoi(x, p) {
   const vs = x.du.viec.filter(v => (viecMo(v) || v.trang_thai === 'duyet') && v.nguoi.some(a => a.id === p.id));
   moSheet({ tieuDe: tenDep(p.ho_ten) || 'Thành viên', noiDung: (than, dongSh) => dat(than,
@@ -266,6 +317,21 @@ function veC(x) {
   const track = (...ds) => h('div', { class: 'dp-track' }, ds, iHn >= 0 && iHn < N ? h('i', { class: 'dp-hn', style: `left:${(iHn + 0.5) / N * 100}%` }) : null);
   const hang = (nhan, tr, dam) => h('div', { class: 'dp-tl-hang' }, h('div', { class: 'dp-tl-ten' + (dam ? ' dam' : '') }, nhan), tr);
 
+  const ngayC = Array.from({ length: N }, (_, i) => congNgay(bd, i));
+  const diem = (i, lop, tieu, nd, onclick) => h(onclick ? 'button' : 'span', { type: onclick ? 'button' : null, class: 'dp-pt ' + lop, style: `left:${(i + 0.5) / N * 100}%`, title: tieu, onclick }, nd);
+  const hangClb = [
+    x.tat.has('ngay_clb') ? null : hang('Lịch CLB', track(ngayC.map((iso, i) => {
+      const m = lichClb(x, iso), b = x.tat.has('buoi') ? [] : du.buoi.filter(k => giaTriNgay(k.bat_dau) === iso);
+      return m.length || b.length ? diem(i, 'cham' + (!b.length && m.every(n => n.nghi) ? ' rong' : ''), thuNgay(iso) + ' · ' + [...m.map(tieuClb), ...b.map(k => k.ten)].join('; ')) : null;
+    })), true),
+    x.tat.has('le') ? null : hang('Kỷ niệm, ngày lễ', track(ngayC.map((iso, i) => {
+      const m = dipClb(x, iso);
+      return m.length ? diem(i, 'kn ' + (m.some(n => n.loai === 'ky_niem') ? 'ky' : 'le'), thuNgay(iso) + ' · ' + m.map(tenNgayClb).join('; ')) : null;
+    })), true),
+    x.tat.has('sinh_nhat') ? null : hang('Sinh nhật', track(ngayC.map((iso, i) => {
+      const m = snNgay(x, iso);
+      return m.length ? diem(i, 'sn', thuNgay(iso) + ' · ' + tenSn(m), bieuTuong('banh'), () => sheetSn(iso, m)) : null;
+    })), true)];
   const thiNgay = Array.from({ length: N }, (_, i) => new Set(lichNgay(du, congNgay(bd, i)).filter(l => l.pham_vi === 'khoi' && l.loai === 'thi' && kb.has(l.khoi)).map(l => l.khoi)).size);
   const mx = Math.max(1, ...thiNgay);
   const tl = h('div', { class: 'dp-tl' }, h('div', { class: 'dp-tl-trong' },
@@ -277,6 +343,7 @@ function veC(x) {
       return hang([h('i', { class: 'dp-cham', style: '--c:' + mau }), c.ten], track(bar(c.tu_ngay, c.den_ngay, 'nhat', null, `${c.ten} · ${ngayNgan(c.tu_ngay)} – ${ngayNgan(c.den_ngay)}`, mau),
         [...theo].flatMap(([ten, ds]) => gopNgay(ds).map(([a, b]) => bar(a, b, 'dam', ten, `${ten} · ${ngayNgan(a)}${a === b ? '' : ' – ' + ngayNgan(b)}`, mau)))), true);
     }),
+    hangClb,
     KHOI.filter(k => kb.has(k)).map(k => {
       const ls = du.lich.filter(l => l.pham_vi === 'khoi' && l.khoi === k && l.loai === 'thi');
       return hang(k, track(gopNgay(ls.map(l => l.ngay)).map(([a, b]) => bar(a, b, 'thi', null,
@@ -420,4 +487,161 @@ async function manNguoi(vung) {
       const chon = hang.filter(o => !o.querySelector('input').disabled && o.querySelector('input').checked).map(o => o.dataset.id);
       await thu(() => S.db.datDieuPhoi(chon), 'Đã lưu danh sách người điều phối');
     } }, 'Lưu danh sách'));
+}
+
+/* ---------- #dieu-phoi/ngay-clb: lịch cố định của CLB (0028) ---------- */
+const THU_DAI = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
+const ngayDai = (iso) => iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+const cd = (el) => el.querySelector('input,select,textarea');
+function moTaLap(c) {
+  const ds = [c.lap === 'tuan' ? (c.lap_thu || []).slice().sort().map(k => THU_DAI[k - 1]).join(', ') + ' hằng tuần' : c.lap === 'nam' ? 'Hằng năm ' + ngayNgan(c.ngay) : 'Một lần ' + ngayDai(c.ngay)];
+  if (c.gio) ds.push(c.gio); else if (c.ca && c.ca.length) ds.push(tenCa(c.ca).toLowerCase());
+  if (c.lap === 'tuan' && c.lap_den) ds.push('đến ' + ngayDai(c.lap_den));
+  return ds.join(' · ');
+}
+/** 10 buổi của lịch hằng tuần kể từ hôm nay (mỗi buổi kèm trạng thái nghỉ). */
+function sapToi(c, hn) {
+  const nghi = new Map((c.nghi || []).map(n => [n.ngay, n.ly_do])), kq = [], thus = c.lap_thu || [];
+  for (let d = c.ngay > hn ? c.ngay : hn, k = 0; k < 400 && kq.length < 10 && (!c.lap_den || d <= c.lap_den); d = congNgay(d, 1), k++)
+    if (thus.includes(thuISO(d))) kq.push({ ngay: d, nghi: nghi.has(d), ly_do: nghi.get(d) });
+  return kq;
+}
+async function manNgayClb(vung) {
+  const hn = homNay(), dau = thanhNho('Lịch cố định của CLB', '#dieu-phoi', 'Lịch tuần');
+  const [du, ds0] = await Promise.all([S.db.tongQuan(hn, hn), S.db.dsNgayClb()]);
+  const dp = !!du.dieu_phoi; let ds = ds0 || [];
+  const lamMoi = async () => { const r = await thu(() => S.db.dsNgayClb()); if (r !== false) { ds = r === true ? [] : r; ve(); } };
+  const the = (c) => {
+    const tt = h('span', null, h('b', null, c.ten), h('small', null, moTaLap(c)), c.ghi_chu ? h('small', null, c.ghi_chu) : null);
+    const sap = c.lap === 'tuan' ? sapToi(c, hn) : [];
+    return h('section', { class: 'dp-ct-the' },
+      dp ? h('button', { type: 'button', class: 'dp-ct-dau', onclick: () => sheetNgayClb(c, lamMoi) }, tt) : h('div', { class: 'dp-ct-dau' }, tt),
+      sap.length ? h('details', { class: 'dp-sap' }, h('summary', null, 'Các buổi sắp tới'), sap.map(b => h('div', { class: 'dp-moc-hang' },
+        h('div', { class: b.nghi ? 'dp-nghi' : '' }, h('b', null, thuNgay(b.ngay) + '/' + b.ngay.slice(0, 4)), b.nghi ? h('small', null, 'Nghỉ' + (b.ly_do ? ' · ' + b.ly_do : '')) : null),
+        dp ? h('button', { type: 'button', class: 'nut-chu', onclick: b.nghi
+          ? async () => { if (await thu(() => S.db.nghiNgayClb(c.id, b.ngay, null, false), 'Đã bỏ nghỉ')) lamMoi(); }
+          : () => sheetNghi(c, b.ngay, lamMoi) }, b.nghi ? 'Bỏ nghỉ' : 'Nghỉ buổi này') : null))) : null);
+  };
+  const ve = () => dat(vung, dau,
+    dp ? h('div', { class: 'dp-nut' }, h('button', { type: 'button', class: 'nut nho', onclick: () => sheetNgayClb(null, lamMoi) }, 'Thêm mục')) : h('p', { class: 'dp-phu' }, 'Chỉ người điều phối sửa lịch cố định. Bạn xem được các mục dưới đây.'),
+    ds.length ? Object.entries(LOAI_NGAY_CLB).map(([k, ten]) => {
+      const m = ds.filter(c => c.loai === k).sort((a, b) => a.ten.localeCompare(b.ten, 'vi'));
+      return m.length ? [h('div', { class: 'nhan-nhom' }, ten), m.map(the)] : null;
+    }) : rong('Chưa có mục nào.'));
+  ve();
+}
+function sheetNghi(c, ngay, xong) {
+  moSheet({ tieuDe: `Nghỉ ${thuNgay(ngay)}`, noiDung: (than, dongSh) => {
+    const ly = oNhap('Lý do', { value: 'Nghỉ lễ', maxlength: 120, autocomplete: 'off' });
+    dat(than, h('p', { class: 'dp-phu' }, c.ten + ': buổi này vẫn hiện trên lịch, gạch ngang và ghi lý do nghỉ.'), h('div', { class: 'nhom' }, ly),
+      h('button', { type: 'button', class: 'nut day', style: 'margin-top:16px', onclick: async () => {
+        if (await thu(() => S.db.nghiNgayClb(c.id, ngay, cd(ly).value.trim() || null, true), 'Đã đánh dấu nghỉ')) { dongSh(); xong(); }
+      } }, 'Đánh dấu nghỉ'));
+  } });
+}
+function sheetNgayClb(c, xong) {
+  moSheet({ tieuDe: c ? 'Sửa lịch cố định' : 'Thêm lịch cố định', noiDung: (than, dongSh) => {
+    const ca = new Set(c && c.ca ? c.ca : []), thus = new Set(c && c.lap_thu ? c.lap_thu : []);
+    const ten = oNhap('Tên', { value: c ? c.ten : '', maxlength: 80, autocomplete: 'off', placeholder: 'Ví dụ: Sinh hoạt CLB' });
+    const loai = oChon('Loại', Object.entries(LOAI_NGAY_CLB), c ? c.loai : 'sinh_hoat');
+    const lap = oChon('Cách lặp', [['khong', 'Một lần'], ['tuan', 'Hằng tuần'], ['nam', 'Hằng năm']], c ? c.lap : 'khong');
+    const ngay = oNhap('Ngày', { type: 'date', value: c ? c.ngay : homNay() });
+    const lapDen = oNhap('Đến ngày (bỏ trống là không hết hạn)', { type: 'date', value: (c && c.lap_den) || '' });
+    const gioO = oNhap('Giờ', { value: (c && c.gio) || '', maxlength: 30, autocomplete: 'off', placeholder: 'Ví dụ: 15:00–18:00' });
+    const ghi = oNhap('Ghi chú', { the: 'textarea', value: (c && c.ghi_chu) || '', maxlength: 300, rows: 2 });
+    const thuChips = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map((t, i) => h('button', { type: 'button', class: 'vien dp-chip', onclick: () => { if (thus.has(i + 1)) thus.delete(i + 1); else thus.add(i + 1); veThu(); } }, t));
+    const veThu = () => thuChips.forEach((b, i) => b.setAttribute('aria-pressed', String(thus.has(i + 1))));
+    const thuHang = h('div', null, h('div', { class: 'nhan-nhom' }, 'Lặp vào thứ'), h('div', { class: 'dp-chip-hang', style: 'padding:0 16px 8px' }, thuChips));
+    const caChips = [['Cả ngày', null], ...CA.map((t, i) => [t, i])].map(([t, i]) => h('button', { type: 'button', class: 'vien dp-chip', onclick: () => {
+      if (i === null) ca.clear(); else if (ca.has(i)) ca.delete(i); else ca.add(i); veCa(); } }, t));
+    const veCa = () => caChips.forEach((b, k) => b.setAttribute('aria-pressed', String(k === 0 ? !ca.size : ca.has(k - 1))));
+    const doiLap = () => {
+      const v = cd(lap).value;
+      ngay.firstChild.textContent = v === 'tuan' ? 'Bắt đầu từ' : v === 'nam' ? 'Ngày gốc' : 'Ngày';
+      thuHang.style.display = lapDen.style.display = v === 'tuan' ? '' : 'none';
+      if (v === 'tuan' && !thus.size && cd(ngay).value) { thus.add(thuISO(cd(ngay).value)); veThu(); }
+    };
+    cd(lap).addEventListener('change', doiLap);
+    veThu(); veCa(); doiLap();
+    dat(than, h('div', { class: 'nhom' }, ten, loai, lap, ngay, lapDen, gioO, ghi), thuHang, h('div', { class: 'nhan-nhom' }, 'Ca'), h('div', { class: 'dp-chip-hang', style: 'padding:0 16px 8px' }, caChips),
+      h('button', { type: 'button', class: 'nut day', style: 'margin-top:16px', onclick: async () => {
+        const t = cd(ten).value.trim(), l = cd(lap).value, n = cd(ngay).value, den = cd(lapDen).value;
+        if (!t) return toast('Nhập tên', true);
+        if (!n) return toast('Chọn ngày', true);
+        if (l === 'tuan' && !thus.size) return toast('Chọn các thứ lặp trong tuần', true);
+        if (l === 'tuan' && den && den < n) return toast('Ngày kết thúc phải sau ngày bắt đầu', true);
+        const p = { loai: cd(loai).value, ten: t, ghi_chu: cd(ghi).value.trim() || null, ngay: n, lap: l, lap_thu: l === 'tuan' ? [...thus].sort() : null,
+          lap_den: l === 'tuan' ? den || null : null, ca: ca.size ? [...ca].sort() : null, gio: cd(gioO).value.trim() || null };
+        if (await thu(() => S.db.luuNgayClb(c ? c.id : null, p), 'Đã lưu')) { dongSh(); xong(); }
+      } }, 'Lưu'),
+      c ? h('button', { type: 'button', class: 'nut phu', style: 'margin-top:8px;width:100%;color:var(--vang)', onclick: async () => {
+        if (await xacNhan({ tieuDe: 'Xóa mục này?', chu: 'Xóa cả chuỗi lặp và các buổi nghỉ đã đánh dấu.', nut: 'Xóa', nguy: true }) && await thu(() => S.db.xoaNgayClb(c.id), 'Đã xóa')) { dongSh(); xong(); }
+      } }, 'Xóa') : null);
+  } });
+}
+
+/* ---------- #dieu-phoi/sinh-nhat: nạp danh sách ngày sinh (quản trị) ---------- */
+const NGAY_THANG = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/** Ô có phải ngày sinh không: null (không), {loi} (dạng ngày nhưng sai), hoặc {ngay, thang}. Năm bị bỏ ngay tại đây. */
+function docNgay(chu) {
+  const c = chu.trim(); let m, d, mo;
+  if ((m = c.match(/^\d{4}[/.-](\d{1,2})[/.-](\d{1,2})$/))) { mo = +m[1]; d = +m[2]; }
+  else if ((m = c.match(/^(\d{1,2})[/.-](\d{1,2})(?:[/.-](?:\d{4}|\d{2}))?$/))) { d = +m[1]; mo = +m[2]; }
+  else if (/^\d{5}$/.test(c)) { const t = new Date(Date.UTC(1899, 11, 30) + Number(c) * 864e5); d = t.getUTCDate(); mo = t.getUTCMonth() + 1; }   // số ngày kiểu Excel
+  else return null;
+  return mo >= 1 && mo <= 12 && d >= 1 && d <= NGAY_THANG[mo - 1] ? { ngay: d, thang: mo } : { loi: true };
+}
+function phanTichDong(dong) {
+  const o = dong.split(/\t/.test(dong) ? /\t/ : /;/.test(dong) ? /;/ : /,/).map(s => s.trim()).filter(Boolean), chu = [];
+  let ma = null, nd = null, loi = false;
+  o.forEach(c => {
+    const m = c.match(/NKTV-?\d+/i);
+    if (m && !ma) { ma = chuanMa(m[0]); return; }
+    if (!nd && !loi) { const d = docNgay(c); if (d) { if (d.loi) loi = true; else nd = d; return; } }
+    if (/\p{L}/u.test(c)) chu.push(c);
+  });
+  return { ma, ten: chu.sort((a, b) => b.length - a.length)[0] || '', nd, loi };
+}
+const chuanTen = (s) => boDau(s).replace(/\s+/g, ' ').trim();
+async function manSinhNhat(vung) {
+  const dau = thanhNho('Nạp sinh nhật', '#dieu-phoi', 'Lịch tuần');
+  if (!S.toi || !S.toi.la_admin) { dat(vung, dau, rong('Chỉ quản trị nạp danh sách sinh nhật.')); return; }
+  const tvs = await S.db.dsThanhVien() || [];
+  const theoMa = new Map(tvs.map(t => [chuanMa(t.ma), t])), theoTen = new Map();
+  tvs.forEach(t => { const k = chuanTen(t.ho_ten); if (!theoTen.has(k)) theoTen.set(k, []); theoTen.get(k).push(t); });
+  const o = h('textarea', { class: 'dp-dan', rows: 7, 'aria-label': 'Danh sách ngày sinh dán từ Excel', placeholder: 'NKTV-001\tNguyễn Văn A\t15/03/2003\nTrần Thị B\t02/09' });
+  const xem = h('div'), luu = h('button', { type: 'button', class: 'nut day', disabled: true, style: 'margin-top:12px' }, 'Lưu');
+  let ds = [];
+  const phan = () => {
+    const dong = o.value.split(/\r?\n/).map(phanTichDong).filter(r => r.nd || r.loi);
+    const kq = dong.map(r => {
+      let tv = null, tt;
+      if (r.ma) tv = theoMa.get(r.ma) || null;
+      else if (r.ten) { const k = theoTen.get(chuanTen(r.ten)) || []; if (k.length > 1) tt = 'trung'; else tv = k[0] || null; }
+      tt = r.loi ? 'loi' : tt || (tv ? 'khop' : 'khong');
+      return { r, tv, tt };
+    });
+    const dem = (k) => kq.filter(q => q.tt === k).length;
+    ds = [...new Map(kq.filter(q => q.tt === 'khop').map(q => [q.tv.id, { id: q.tv.id, ngay: q.r.nd.ngay, thang: q.r.nd.thang }])).values()];
+    const NHAN = { khop: 'Khớp', khong: 'Không thấy', trung: 'Trùng tên', loi: 'Ngày lỗi' };
+    dat(xem, kq.length ? [
+      h('div', { class: 'dp-sn-dem' }, ['khop', 'khong', 'trung', 'loi'].map(k => h('span', { class: k }, `${NHAN[k]} ${dem(k)}`))),
+      h('div', { class: 'dp-cuon dp-sn-cuon' }, h('table', { class: 'dp-sn-bang' },
+        h('thead', null, h('tr', null, ['Kết quả', 'Dòng đã dán', 'Trong app', 'Ngày'].map(t => h('th', null, t)))),
+        h('tbody', null, kq.map(({ r, tv, tt }) => h('tr', { class: tt },
+          h('td', null, NHAN[tt]), h('td', null, [r.ma, r.ten].filter(Boolean).join(' · ') || '(trống)'), h('td', null, tv ? tenDep(tv.ho_ten) : ''),
+          h('td', null, r.nd ? String(r.nd.ngay).padStart(2, '0') + '/' + String(r.nd.thang).padStart(2, '0') : 'Sai'))))))] : (o.value.trim() ? rong('Chưa đọc được dòng nào có ngày.') : null));
+    luu.disabled = !ds.length; luu.textContent = ds.length ? `Lưu ${ds.length} người` : 'Lưu';
+  };
+  o.addEventListener('input', phan);
+  luu.addEventListener('click', async () => {
+    if (!ds.length) return;
+    const so = await thu(() => S.db.datSinhNhatNhieu(ds));
+    if (so === false) return;
+    toast(`Đã lưu sinh nhật của ${typeof so === 'number' ? so : ds.length} người`);
+    o.value = ''; phan();
+  });
+  dat(vung, dau,
+    h('p', { class: 'dp-phu' }, 'Dán các dòng từ Excel, cột cách bằng tab, dấu phẩy hoặc chấm phẩy. Mỗi dòng cần ngày sinh và mã NKTV hoặc họ tên; dòng tiêu đề tự bỏ qua. Ngày đọc được: 15/03/2003, 15-3-2003, 2003-03-15, 15/03, hoặc số ngày của Excel.'),
+    o, xem, luu, h('p', { class: 'dp-phu', style: 'margin-top:12px' }, 'Chỉ lưu ngày và tháng; năm sinh không gửi lên máy chủ.'));
 }

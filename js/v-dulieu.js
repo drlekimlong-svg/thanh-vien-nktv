@@ -9,8 +9,8 @@
 import { S } from './state.js';
 import { h, dat, dong, nhom, moSheet, thu, bieuTuong, mui, ngay, ngayGio, oNhap, oChon, oBat, xacNhan, rong } from './ui.js';
 
-export const PHIEN_BAN = '1.0';
-export const AP_DUNG_TU = '21/11/2026';
+export const PHIEN_BAN = '1.1';
+export const AP_DUNG_TU = '01/12/2026';   // 1.1: thêm phân công, lịch bận, điểm cộng, sinh nhật (migration 0026–0028)
 
 const MUC = [
   {
@@ -21,13 +21,14 @@ const MUC = [
     ]
   },
   {
-    id: 'thu', icon: 'the', tieu: 'App thu những gì', tom: 'Thông tin thành viên, điểm danh, bài làm, hồ sơ năng lực.',
+    id: 'thu', icon: 'the', tieu: 'App thu những gì', tom: 'Thông tin thành viên, điểm danh, bài làm, hồ sơ năng lực, lịch bận và việc được giao.',
     chi: [
-      'Thành viên CLB: họ tên, mã NKTV, gen, nhà, cấp, chức vụ, còn sinh hoạt hay không.',
+      'Thành viên CLB: họ tên, mã NKTV, gen, nhà, cấp, chức vụ, còn sinh hoạt hay không; khối học (Y1–Y6, bác sĩ, sau đại học); ngày và tháng sinh nhật nếu bạn hoặc quản trị nhập (không lưu năm sinh).',
       'Học viên tập huấn: họ tên, lớp, MSSV, email và đợt đã ghi danh.',
       'Sinh hoạt: điểm danh (buổi, giờ, cách điểm danh), đơn xin nghỉ và lý do, ca đã đăng ký.',
       'Học tập: bài test và điểm, phiếu trả lời bài giấy, câu hỏi gửi trong giờ, phiếu góp ý, kết quả và giấy chứng nhận của đợt.',
-      'Hồ sơ năng lực: hoạt động, minh chứng và liên kết do bạn tự ghi.',
+      'Hồ sơ năng lực: hoạt động, minh chứng và liên kết do bạn tự ghi; việc CLB đã được nghiệm thu; điểm cộng kèm lý do.',
+      'Phân công: lịch bận bạn tự khai (thi, trực, lâm sàng, việc riêng và ghi chú), lịch thi, lâm sàng của khối, việc được giao, tiến độ và các dòng cập nhật.',
       'Lời đồng ý của bạn (phiên bản, thời điểm) và các yêu cầu bạn gửi về dữ liệu.',
       'App không thu dữ liệu sức khỏe. Khi xin nghỉ, chỉ cần ghi lý do ngắn gọn, đừng ghi chi tiết bệnh.'
     ]
@@ -36,6 +37,7 @@ const MUC = [
     id: 'de', icon: 'sao', tieu: 'Dùng để làm gì', tom: 'Tổ chức sinh hoạt và tập huấn. Không quảng cáo, không bán.',
     chi: [
       'Xếp lịch, điểm danh, tính chuyên cần và điểm nhóm.',
+      'Phân công việc tránh tuần thi, lịch trực của bạn; ghi việc đã làm vào hồ sơ năng lực và điểm cộng vào điểm nhà; hiện sinh nhật trên lịch CLB để chúc mừng (bạn tắt được ở Hồ sơ).',
       'Giao bài, chấm bài, theo dõi hồ sơ năng lực.',
       'Gửi thông báo. Với học viên: gửi mã kích hoạt qua email, cấp và tra cứu giấy chứng nhận.',
       'Đăng ảnh, video sinh hoạt có bạn lên fanpage CLB chỉ khi bạn chọn ô đồng ý riêng, không bắt buộc.',
@@ -56,6 +58,7 @@ const MUC = [
     chi: [
       'Quản trị, Ban cố vấn và người được giao điểm danh xem được danh sách thành viên và điểm danh. Nhóm trưởng, nhóm phó soạn lịch cho nhà mình. Ban tổ chức đợt xem dữ liệu học viên của đợt theo vai trò.',
       'Thành viên khác không xem được hồ sơ của bạn.',
+      'Lịch bận: thành viên khác chỉ thấy số người bận theo ca, không thấy tên bạn; người điều phối (quản trị chọn) thấy bạn bận loại gì; ghi chú lịch bận chỉ mình bạn thấy. Thành viên CLB thấy họ tên bạn vào ngày sinh nhật, trừ khi bạn tắt.',
       'Ai quét mã trên thẻ thành viên chỉ thấy họ tên, gen, nhà, cấp và còn sinh hoạt hay không. Ai có mã in trên giấy chứng nhận chỉ thấy họ tên, tên đợt, mức và ngày cấp.'
     ]
   },
@@ -171,7 +174,7 @@ export function noiDungHoiLai(dy, { tiepTuc, tuChoi }) {
     h('p', { class: 'chu-nho', style: 'margin-bottom:14px;font-size:0.9375rem' }, lanTruoc,
       'CLB ban hành Thông báo về xử lý dữ liệu cá nhân cho app. Bạn đọc và xác nhận một lần; khi thông báo đổi phiên bản, app sẽ hỏi lại.'),
     h('div', { class: 'tom-dl' },
-      h('div', null, bieuTuongDL('the'), h('span', null, h('b', null, 'Thu gì: '), 'họ tên, mã, nhà, điểm danh, đơn xin nghỉ, bài làm, hồ sơ năng lực.')),
+      h('div', null, bieuTuongDL('the'), h('span', null, h('b', null, 'Thu gì: '), 'họ tên, mã, nhà, khối học, điểm danh, đơn xin nghỉ, bài làm, hồ sơ năng lực, lịch bận, việc được giao, sinh nhật (ngày, tháng).')),
       h('div', null, bieuTuongDL('may'), h('span', null, h('b', null, 'Lưu ở đâu: '), 'máy chủ Supabase đặt tại Singapore.')),
       h('div', null, bieuTuongDL('cat'), h('span', null, h('b', null, 'Bao lâu: '), 'khi còn sinh hoạt và 6 tháng sau đó.')),
       h('div', null, bieuTuongDL('khien'), h('span', null, h('b', null, 'Quyền của bạn: '), 'xem, sửa, rút đồng ý, xin xóa tại Hồ sơ › Dữ liệu của tôi.'))),
