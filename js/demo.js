@@ -6,6 +6,7 @@
 import { baiGiayGia } from './demo-baigiay.js';
 import { duLieuGia } from './demo-dulieu.js';
 import { khaoSatGia } from './demo-khaosat.js';
+import { phanCongGia } from './demo-phancong.js';
 const uid = () => 'x' + Math.random().toString(36).slice(2, 12);
 const NHA = ['Seiryu', 'Suzaku', 'Byakko', 'Genbu', 'Kirin', 'Yin-Yang Kois'];
 
@@ -1198,6 +1199,8 @@ export function demo(vai) {
     // Dữ liệu cá nhân (migration 0020).
     ...duLieuGia({ tv, hv, me, toiId }),
     // Khảo sát thành viên (migration 0021).
-    ...khaoSatGia({ tv, me })
+    ...khaoSatGia({ tv, me }),
+    // Phân công & lịch bận (migration 0026).
+    ...phanCongGia({ tv, buoi, me, caiDat })
   };
 }

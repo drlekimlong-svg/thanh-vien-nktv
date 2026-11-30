@@ -26,6 +26,9 @@ const nhomMuaLe = () => {
 const dsCongCu = () => [
   S.toi.la_quan_tri ? dong({ truoc: icon('xuc_xac'), tieu: 'Gọi ngẫu nhiên', phu: 'Một Junior, một Senior hoặc một nhà trong số người đang có mặt', href: '#quan-ly/goi' }) : null,
   // Cùng điều kiện với v-lichtuan.js.
+  // Phân công & lịch bận (migration 0026): mọi thành viên CLB đang sinh hoạt; mức chi tiết do máy chủ quyết theo quyền điều phối.
+  S.toi.loai === 'thanh_vien' && S.toi.hoat_dong === true ? dong({ truoc: icon('nguoi'), tieu: 'Lịch tuần & phân công', phu: 'Lịch thi các khối, chương trình và việc của CLB', href: '#dieu-phoi' }) : null,
+  S.toi.loai === 'thanh_vien' && S.toi.hoat_dong === true ? dong({ truoc: icon('dong_ho'), tieu: 'Lịch bận của tôi', phu: 'Khối học, lịch trực, lâm sàng, việc riêng', href: '#lich-ban' }) : null,
   S.toi.loai === 'thanh_vien' && S.toi.hoat_dong === true ? dong({ truoc: icon('lich'), tieu: 'Lịch tuần khả thi', phu: '15 phút mỗi tuần: xếp một lịch làm được, rồi rà soát', href: '#lich-tuan' }) : null,
   !S.toi.xem_duoc_ten && S.toi.btc_dot && S.toi.btc_dot.length ? dong({ truoc: icon('nguoi'), tieu: 'Tập huấn học viên', phu: 'Đợt bạn thuộc Ban tổ chức', href: '#tap-huan' }) : null
 ].filter(Boolean);

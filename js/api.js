@@ -206,6 +206,18 @@ export const api = {
   tongHopKhaoSat: (id) => rpc('tong_hop_khao_sat', { p_id: id }),
   datKhaoSat: (id, mo, han) => rpc('dat_khao_sat', { p_id: id, p_mo: mo, p_han: han || null }),
 
+  // Phân công việc, lịch bận, lịch khối (migration 0026). Danh sách người điều phối: datCaiDat('dieu_phoi', [id…]).
+  phanCongCuaToi: () => rpc('phan_cong_cua_toi'),
+  tongQuan: (tu, den) => rpc('tong_quan', { p_tu: tu, p_den: den }),
+  xemViec: (id) => rpc('xem_viec', { p_id: id }),
+  datKhoi: (tv, khoi) => rpc('dat_khoi', { p_tv: tv || null, p_khoi: khoi || null }),
+  luuChuongTrinh: (id, p) => rpc('luu_chuong_trinh', { p_id: id || null, p }),
+  luuLichBan: (id, p) => rpc('luu_lich_ban', { p_id: id || null, p }),
+  xoaLichBan: (id) => rpc('xoa_lich_ban', { p_id: id }),
+  boQuaLichKhoi: (id, bat) => rpc('bo_qua_lich_khoi', { p_id: id, p_bat: !!bat }),
+  luuViec: (id, p) => rpc('luu_viec', { p_id: id || null, p }),
+  thaoTacViec: (id, viec, noiDung, tienDo) => rpc('thao_tac_viec', { p_id: id, p_viec: viec, p_noi_dung: noiDung ?? null, p_tien_do: tienDo ?? null }),
+
   /* Đợt tập huấn và học viên (migration 0013). Danh sách học viên, hồ sơ và mã kích hoạt
      chỉ đi qua hàm: hai bảng dot_hoc_vien, hv_ho_so không mở cho trình duyệt. */
   dsDot: async () => (await rpc('ds_dot')).map(d => Object.assign(d, { nhan_dien: anhDay(d.nhan_dien) })),

@@ -7,6 +7,7 @@ import { veNoiDung } from './noi-dung-tb.js';
 import { suKienBuoi, nhanDon } from './v-lich.js';
 import { taoMa, BUOC } from './ma-dong.js';
 import { khoiKhaoSat } from './v-khaosat.js';
+import { khoiViecCuaToi } from './v-viec.js';
 import { giaiDoan, ngayLe, boCauLe, chuDen, dongDemNguoc, dayDen, lopTuyet, anhLinhVatLe } from './mua-le.js';
 
 const C = window.NKTV_CONFIG;
@@ -117,12 +118,14 @@ function loiChao(toi, pha) {
 export async function manHomNay(vung) {
   const nam = namHoc();
   const pha = giaiDoan(), ngayMua = ngayLe();
-  const [buoi, tb, doc, bai, khaoSat, the24, donToi] = await Promise.all([
+  const [buoi, tb, doc, bai, khaoSat, the24, donToi, viecToi] = await Promise.all([
     S.db.dsBuoi(new Date(Date.now() - 6 * 3600e3).toISOString()),
     S.db.dsThongBao(), S.db.daDoc(S.toi.id), S.db.baiCuaToi().catch(() => []), khoiKhaoSat(),
     // Lịch 24 ô tới Giáng sinh: chỉ nạp trong mùa Giáng sinh (câu hỏi về CLB, anh Long chốt 25/11/2026).
     pha === 'giang-sinh' ? import('./lich-24-o.js').then(m => m.theLich24O(ngayMua)).catch(() => null) : null,
-    S.db.donCuaToi(S.toi.id).catch(() => [])
+    S.db.donCuaToi(S.toi.id).catch(() => []),
+    // Việc của bạn và lời nhắc khai khối (migration 0026); lỗi máy chủ thì bỏ qua để Hôm nay vẫn mở được.
+    khoiViecCuaToi().catch(() => null)
   ]);
   const toi = buoi[0];
   const daDoc = new Set(doc);
@@ -206,6 +209,7 @@ export async function manHomNay(vung) {
     the24,
     // Khảo sát đang mở chưa gửi (migration 0021); quản trị, Ban cố vấn thấy thêm dòng kết quả.
     khaoSat,
+    viecToi,
     // Lịch tuần khả thi chuyển vào tab Công cụ (anh Long 24/11/2026).
     tuyenQuanMo ? nhom(null, dong({ truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('phieu')), tieu: 'Tuyển quân đang mở', phu: 'Phiếu đánh giá thí sinh', href: '#tuyen-quan' })) : null,
     // Junior được xếp nhà tại tiệc Tất niên, trước Tết Nguyên đán (anh Long đính chính 25/11/2026; trước đó ghi "chọn nhà sau Tết").
