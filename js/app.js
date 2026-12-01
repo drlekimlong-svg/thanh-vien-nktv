@@ -1,6 +1,6 @@
 // Khởi động, đăng nhập, khung điều hướng.
 import { S, donDep } from './state.js';
-import { $, h, dat, dong, bieuTuong, oNhap, ngay, NHA, moTaTV, dangTai, dongHetSheet, anhDaiDien, bannerCLB } from './ui.js';
+import { $, h, dat, dong, bieuTuong, oNhap, ngay, NHA, moTaTV, datKhoiTV, dangTai, dongHetSheet, anhDaiDien, bannerCLB } from './ui.js';
 import { api, chuanMa } from './api.js';
 import { manHomNay } from './v-homnay.js';
 import { manLich } from './v-lich.js';
@@ -340,7 +340,8 @@ async function vaoApp() {
   }
   // Lệch giờ giữa máy này và máy chủ, để mã động và giờ quét không sai khi đồng hồ điện thoại chạy lệch.
   if (S.toi.bay_gio) S.lech = new Date(S.toi.bay_gio).getTime() - Date.now();
-  S.caiDat = await S.db.caiDat().catch(() => ({}));
+  const [cd, kh] = await Promise.all([S.db.caiDat().catch(() => ({})), S.db.khoiThanhVien().catch(() => [])]);
+  S.caiDat = cd; datKhoiTV(kh);
   if (S.toi.la_phu_trach) S.soCho = (await S.db.dsDon('cho').catch(() => [])).length;
   // Chưa đồng ý phiên bản thông báo hiện hành (kể cả người kích hoạt trước khi có thông báo): hỏi trước khi vào app.
   const { can, dy } = await canHoi();

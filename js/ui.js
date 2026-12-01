@@ -272,7 +272,15 @@ export function anhDaiDien(t, them = '') {
     : h('span', { class: 'anh-dai-dien chu-cai ' + them }, ten[0].toUpperCase());
 }
 export const TT_DIEM_DANH = { dung: 'Đúng giờ', tre: 'Trễ', phep: 'Vắng có phép', vang: 'Vắng', chua: 'Chưa điểm danh' };
-export const moTaTV = (t) => [t.gen !== null && t.gen !== undefined ? 'Gen\u00a0' + t.gen : null, t.nha, t.cap].filter(Boolean).join(' · '); // dấu cách không ngắt: "Gen 11" không tách dòng
+// Khối học theo mã thành viên, nạp một lần sau đăng nhập (chỉ những người tài khoản này được đọc). Tính giống noi_bo.khoi() ở 0026.
+const KHOI = {};
+export function datKhoiTV(ds) {
+  const bd = Number(namHoc().tu.slice(0, 4));
+  ds.forEach(x => { const n = bd - x.nam_y1 + 1; KHOI[x.ma] = x.khoi_rieng || (x.nam_y1 === null || x.nam_y1 === undefined ? null : n > 6 ? 'BS' : 'Y' + Math.max(1, n)); });
+}
+// Dòng thông tin chỉ chia Y1–Y6 và BS: sau đại học cũng ghi BS (anh Long chốt 01/12/2026). Công cụ phân công vẫn giữ khối SĐH riêng.
+export const khoiTV = (t) => { const k = t.khoi || KHOI[t.ma] || null; return k === 'SĐH' ? 'BS' : k; };
+export const moTaTV = (t) => [t.gen !== null && t.gen !== undefined ? 'Gen\u00a0' + t.gen : null, khoiTV(t), t.nha, t.cap].filter(Boolean).join(' · '); // dấu cách không ngắt: "Gen 11" không tách dòng
 export const taiCSV = (ten, hang) => {
   const chu = hang.map(r => r.map(o => { const s = o === null || o === undefined ? '' : String(o); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n');
   const a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + chu], { type: 'text/csv;charset=utf-8' })), download: ten });

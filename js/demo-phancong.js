@@ -119,6 +119,7 @@ export function phanCongGia({ tv, buoi, me, hd }) {
   const ngayCua = (l, tu, den) => { const ds = []; for (let d = l.ngay > tu ? l.ngay : tu; d <= (l.lap_den || l.ngay) && d <= den; d = congNgay(d, 1)) if (!l.lap_thu || l.lap_thu.includes(thuISO(d))) ds.push(d); return ds; };
 
   return {
+    async khoiThanhVien() { return tv.map(t => ({ ma: t.ma, nam_y1: null, khoi_rieng: khoi[t.id] || null })); },
     async phanCongCuaToi() {
       await cho(); if (!laTv()) return null;
       const t = me();

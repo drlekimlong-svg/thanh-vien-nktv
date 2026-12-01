@@ -1,6 +1,6 @@
 // Màn hình "Hôm nay": buổi sắp tới, thông báo, việc đang chờ.
 import { S } from './state.js';
-import { h, dat, dong, nhom, bieuTuong, moSheet, thu, gio, ngayGio, ngay, namHoc, oNhap, oBat, qrSvg, moTaTV, NHA, DS_NHA, anhDaiDien, tenDep, thuDai, ngayNgan, giaTriNgay } from './ui.js';
+import { h, dat, dong, nhom, bieuTuong, moSheet, thu, gio, ngayGio, ngay, namHoc, oNhap, oBat, qrSvg, moTaTV, khoiTV, NHA, DS_NHA, anhDaiDien, tenDep, thuDai, ngayNgan, giaTriNgay } from './ui.js';
 import { nutGiaoDien } from './nut-giao-dien.js';
 import { chuHat } from './chu-hat.js';
 import { veNoiDung } from './noi-dung-tb.js';
@@ -149,7 +149,7 @@ export async function manHomNay(vung) {
   // Dải xanh đầu màn hình: tiêu đề là ngày (rà soát 22/11/2026), lời khích lệ đổi mỗi chủ nhật, dòng phụ là họ tên và nhà.
   const nha = S.toi.nha && NHA[S.toi.nha];
   const chuaNha = !nha && S.toi.cap === 'Junior';
-  const moTa = [tenDep(S.toi.ho_ten), nha ? 'Nhà\u00a0' + S.toi.nha : null, S.toi.gen !== null && S.toi.gen !== undefined ? 'Gen\u00a0' + S.toi.gen : null, S.toi.cap, chuaNha ? 'chưa xếp nhà' : null].filter(Boolean).join(' · ');
+  const moTa = [tenDep(S.toi.ho_ten), nha ? 'Nhà\u00a0' + S.toi.nha : null, S.toi.gen !== null && S.toi.gen !== undefined ? 'Gen\u00a0' + S.toi.gen : null, khoiTV(S.toi), S.toi.cap, chuaNha ? 'chưa xếp nhà' : null].filter(Boolean).join(' · ');
   const conLai = (t) => { const p = Math.round((new Date(t) - Date.now()) / 60e3); if (p <= 0) return null; const g = Math.floor(p / 60); return 'Còn ' + (g ? g + ' giờ' : '') + (g && p % 60 ? ' ' : '') + (p % 60 ? (p % 60) + ' phút' : ''); };
   const ganBuoiToi = toi && Math.abs(new Date(toi.bat_dau) - Date.now()) < 4 * 3600e3;
   const coQuet = toi && (S.toi.la_phu_trach || (S.toi.buoi_diem_danh || []).includes(toi.id));

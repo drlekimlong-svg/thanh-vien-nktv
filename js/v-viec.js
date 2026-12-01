@@ -1,6 +1,6 @@
 // Việc của tôi, giao việc, Lịch bận của tôi (DAC_TA_0.1.md mục 5). Dữ liệu và luật quyền ở phan-cong-chung.js, demo-phancong.js.
 import { S } from './state.js';
-import { h, dat, dong, nhom, oNhap, oChon, oBat, moSheet, xacNhan, thu, toast, rong, tenDep, ngayGio, giaTriNgay, boDau } from './ui.js';
+import { h, dat, dong, nhom, oNhap, oChon, oBat, moSheet, xacNhan, thu, toast, rong, tenDep, ngayGio, giaTriNgay, boDau, datKhoiTV } from './ui.js';
 import {
   KHOI, tenKhoi, CA, LOAI_BAN, TT_VIEC, BAN_GOI_Y, homNay, congNgay, cachNgay, thuISO, dauTuan, tenThu, ngayNgan, thuNgay,
   caCuaGio, chuanBi, banCua, banChinh, viecMo, treHan, xungThi
@@ -39,6 +39,7 @@ function theKhoi() {
   const the = h('div', { class: 'vc-khoi-the' });
   const chon = async (k) => {
     if (!await thu(() => S.db.datKhoi(null, k))) return;
+    datKhoiTV([{ ma: S.toi.ma, khoi_rieng: k }]);
     dat(the, h('div', { class: 'vc-khoi-tieu' }, 'Cảm ơn bạn. Đã ghi khối ' + tenKhoi(k) + '.'),
       h('p', { class: 'chu-nho' }, 'Đổi lại bất cứ lúc nào ở Lịch bận của tôi.'));
   };
@@ -348,7 +349,7 @@ export async function manLichBan(vung) {
     if (tuan < du.tu || congNgay(tuan, 6) > du.den) { try { duTuan = await lay(tuan); } catch (e) { return toast(e.message, true); } } else duTuan = du;
     veLuoi();
   };
-  const doiKhoi = async (k) => { if (k !== pc.khoi && await thu(() => S.db.datKhoi(null, k), 'Đã đổi khối')) lai(); };
+  const doiKhoi = async (k) => { if (k !== pc.khoi && await thu(() => S.db.datKhoi(null, k), 'Đã đổi khối')) { datKhoiTV([{ ma: S.toi.ma, khoi_rieng: k }]); lai(); } };
 
   function veLuoi() {
     const d = duTuan, p = d.toi_nguoi, ngay = Array.from({ length: 7 }, (_, i) => congNgay(tuan, i));
