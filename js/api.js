@@ -225,6 +225,12 @@ export const api = {
   xoaDiemCong: (id) => rpc('xoa_diem_cong', { p_id: id }),
   diemCongCua: (tv) => rpc('diem_cong_cua', { p_tv: tv }),
   diemCongNha: (tu, den) => rpc('diem_cong_nha', { p_tu: tu, p_den: den }),
+  // Lịch 24 ô tính sao (migration 0029).
+  lich24CuaToi: () => rpc('lich_24_cua_toi'),
+  moO24: (o) => rpc('mo_o_24', { p_o: o }),
+  traLoiO24: (o, chon) => rpc('tra_loi_o_24', { p_o: o, p_chon: chon }),
+  bangSao24: () => rpc('bang_sao_24'),
+  chotDiem24: () => rpc('chot_diem_24'),
   // Migration 0028: lịch cố định của CLB (ngày CLB, kỷ niệm, ngày lễ) và sinh nhật (chỉ ngày, tháng).
   dsNgayClb: () => rpc('ds_ngay_clb'),
   luuNgayClb: (id, p) => rpc('luu_ngay_clb', { p_id: id || null, p }),

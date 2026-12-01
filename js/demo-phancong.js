@@ -4,7 +4,7 @@
 // ?demo=tv là thành viên thường (Y3), có việc "Chưa nhận" và lịch trực riêng; ?demo=jr là Junior Y1.
 import { congNgay, dauTuan, homNay, thuISO } from './phan-cong-chung.js';
 
-export function phanCongGia({ tv, buoi, me, hd }) {
+export function phanCongGia({ tv, buoi, me, hd, diemCong = [] }) {
   const cho = () => new Promise(r => setTimeout(r, 100));
   const loi = (m) => { throw new Error(m); };
   const hn = homNay(), t2 = dauTuan(hn), N = (k) => congNgay(t2, k), H = (k) => congNgay(hn, k);
@@ -96,7 +96,6 @@ export function phanCongGia({ tv, buoi, me, hd }) {
   let dsDp = ['t4'];
   const dp = () => laTv() && (me().vai_tro === 'quan_tri' || dsDp.includes(me().id));
   const laQT = () => me().vai_tro === 'quan_tri' || me().cap === 'Ban cố vấn';
-  const diemCong = [];
   const nhaLuc = (t) => t.cap !== 'Ban cố vấn' && t.nha && (!t.vao_nha_tu || t.vao_nha_tu <= hn) ? t.nha : null;
   const ghiMinhChung = (v) => nguoiViec.filter(n => n.viec_id === v.id).forEach(n => {
     if (!hd.some(x => x.viec_id === v.id && x.thanh_vien_id === n.thanh_vien_id && x.loai === 'viec'))

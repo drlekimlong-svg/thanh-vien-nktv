@@ -7,6 +7,7 @@ import { baiGiayGia } from './demo-baigiay.js';
 import { duLieuGia } from './demo-dulieu.js';
 import { khaoSatGia } from './demo-khaosat.js';
 import { phanCongGia } from './demo-phancong.js';
+import { lich24Gia } from './demo-lich24.js';
 const uid = () => 'x' + Math.random().toString(36).slice(2, 12);
 const NHA = ['Seiryu', 'Suzaku', 'Byakko', 'Genbu', 'Kirin', 'Yin-Yang Kois'];
 
@@ -52,6 +53,7 @@ export function demo(vai) {
   const doc = [];
   const nl = ['Lãnh đạo', 'Tổ chức sự kiện', 'Làm việc nhóm', 'Khâu cơ bản', 'Đọc CT-scan bụng', 'Đọc X-quang bụng'].map((ten, i) => ({ id: 'l' + i, nhom: i < 3 ? 'A' : 'B', ten, mo_ta: null, thu_tu: i, dang_dung: true }));
   const gn = [{ id: 'g1', thanh_vien_id: me().id, nang_luc_id: 'l0', bac: 1, trang_thai: 'dat', ngay_dat: '2026-10-10', minh_chung: 'Điều hành buổi mẫu', lien_ket: null }, { id: 'g2', thanh_vien_id: me().id, nang_luc_id: 'l0', bac: 2, trang_thai: 'dang_ren' }, { id: 'g3', thanh_vien_id: 't4', nang_luc_id: 'l3', bac: 1, trang_thai: 'cho', minh_chung: 'Đạt buổi thực hành mẫu', gui_luc: new Date().toISOString() }];
+  const diemCong = [];
   const hd = [{ id: 'h1', thanh_vien_id: me().id, loai: 'chuyen_de', ten: 'Chuyên đề mẫu', ngay: '2026-10-01', so_gio: null, trang_thai: 'dat', lien_ket: null }, { id: 'h2', thanh_vien_id: 't5', loai: 'trao_lai', ten: 'Dạy khâu mẫu', ngay: '2026-10-02', so_gio: 2, trang_thai: 'cho', gui_luc: new Date().toISOString() }];
   const bai = [
     { id: 'p1', tieu_de: 'Post-test mẫu', mo_ta: null, thoi_gian_phut: 10, mo_luc: null, dong_luc: new Date(nay + 3 * ngay).toISOString(), so_lan: 1, hien_dap_an: 'sau_gui', trang_thai: 'mo', buoi_id: null, tao_luc: new Date(nay - ngay).toISOString() },
@@ -1200,7 +1202,9 @@ export function demo(vai) {
     ...duLieuGia({ tv, hv, me, toiId }),
     // Khảo sát thành viên (migration 0021).
     ...khaoSatGia({ tv, me }),
-    // Phân công & lịch bận (migration 0026).
-    ...phanCongGia({ tv, buoi, me, caiDat, hd })
+    // Phân công & lịch bận (migration 0026); điểm cộng dùng chung với Lịch 24 ô.
+    ...phanCongGia({ tv, buoi, me, caiDat, hd, diemCong }),
+    // Lịch 24 ô tính sao (migration 0029).
+    ...lich24Gia({ tv, me, diemCong })
   };
 }

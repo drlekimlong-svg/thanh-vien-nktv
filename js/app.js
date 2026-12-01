@@ -90,6 +90,7 @@ async function tuyen() {
     else if (tab === 'quan-ly') {
       if (con[0] === 'du-lieu') await manQlDuLieu(vung, thanhNho);
       else if (con[0] === 'goi') await manGoiNgauNhien(vung, con[1]);
+      else if (con[0] === 'sao-24') await (await import('./lich-24-o.js')).manBangSao(vung);
       else if (con.length) await tuyenQuanLy(vung, con); else { await manCongCu(vung); xepHaiCot(vung); }
     }
     else await manHomNay(vung);

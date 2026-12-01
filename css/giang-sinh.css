@@ -85,15 +85,27 @@
 /* Bật "giảm chuyển động": mọi thứ đứng yên, đèn sáng đứng. */
 @media (prefers-reduced-motion: reduce) { .tuyet::before, .tuyet::after, .day-den .den, .chu-den span { animation: none; } }
 
-/* ---------- Thẻ "Lịch 24 ô tới Giáng sinh" (01–24/12): mỗi ngày một câu hỏi lâm sàng ngắn ---------- */
+/* ---------- Thẻ "Lịch 24 ô tới Giáng sinh" (01–24/12): mỗi ngày một câu về CLB, tính sao (migration 0029) ----------
+   Ô đúng lần đầu vàng có ngôi sao, ô sai hoặc hết giờ xanh có cây thông (anh Long 01/12/2026); qua ngày chưa trả lời là ô viền. */
+:root[data-mua] { --le-sao: #A8740A; --le-thong: #1D5C42; }
+@media (prefers-color-scheme: dark) { :root[data-mua]:not([data-theme="light"]) { --le-sao: #E2BE62; --le-thong: #2C7A57; } }
+:root[data-mua][data-theme="dark"] { --le-sao: #E2BE62; --le-thong: #2C7A57; }
 .the-24-o { display: block; margin-bottom: 24px; padding: 16px; border-radius: 16px; background: var(--be-mat); box-shadow: var(--bong), inset 0 3px 0 var(--le-do); color: inherit; text-decoration: none; }
 .the-24-o .dau { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .the-24-o .tieu { font-weight: 600; }
+.l24-chan { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin-top: 12px; font-size: .8125rem; line-height: 1.4; color: var(--chu-2); }
+.dem-sao { display: inline-flex; align-items: center; gap: 4px; font-size: .8125rem; font-weight: 600; color: var(--chu-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dem-sao .l24-hinh { width: 14px; height: 14px; color: var(--le-sao); }
+.l24-hinh { display: inline-grid; place-items: center; }
+.l24-hinh svg { display: block; width: 100%; height: 100%; }
 .the-24-o .phu { margin: 4px 0 12px; font-size: .84375rem; line-height: 1.4; color: var(--chu-2); }
 .o-24 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; }
 .o-24 > button { aspect-ratio: 1; display: grid; place-items: center; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: var(--be-mat-2); color: var(--chu-2); font: inherit; font-size: .6875rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
 .o-24 > button:focus-visible, .the-24-o button.the-nhan:focus-visible, .l24-chon:focus-visible { outline: 2px solid var(--chinh); outline-offset: 2px; }
-.o-24 > .da { background: var(--chinh-nhat); color: var(--chinh); }
+.o-24 > button .l24-hinh { width: 64%; max-width: 20px; aspect-ratio: 1; }
+.o-24 > .sao { background: #F2D58A; color: #8A5A00; }  /* hình đo tương phản: sao 4,1:1, cây thông 6,4:1 (sáng) và 4,2:1 (tối); dòng kết quả 6,9:1 và 5,2:1 */
+.o-24 > .thong { background: var(--le-thong); color: #D4EEDD; }
+.o-24 > .lo { background: transparent; box-shadow: inset 0 0 0 1px var(--vien); }
 .o-24 > .nay { background: #9E2A2B; color: #fff; }
 .o-24 > .khoa { opacity: .6; }
 .the-24-o button.the-nhan { border: 0; font: inherit; cursor: pointer; }
@@ -105,9 +117,15 @@
 .l24-thanh { height: 100%; width: 100%; background: var(--chinh); border-radius: 3px; }
 .l24-lc { display: grid; gap: 8px; }
 .l24-chon { min-height: 48px; padding: 10px 14px; border: 1px solid var(--vien); border-radius: 12px; background: var(--be-mat); color: var(--chu); font: inherit; line-height: 1.4; text-align: left; cursor: pointer; }
-.l24-chon:disabled { cursor: default; color: var(--chu); }
+.l24-chon:disabled, div.l24-chon { cursor: default; color: var(--chu); }
 .l24-chon.dung { background: var(--chinh-nhat); border-color: var(--dung); color: var(--dung); font-weight: 600; }
 .l24-chon.sai { background: color-mix(in srgb, var(--vang) 16%, transparent); border-color: var(--vang); }
+/* Dòng kết quả sau khi trả lời: cùng màu với ô. */
+.l24-kq { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; font-weight: 600; line-height: 1.4; }
+.l24-kq .l24-hinh { width: 20px; height: 20px; flex: none; }
+.l24-kq.sao { background: #F2D58A; color: #5C3D00; }
+.l24-kq.thong { background: var(--le-thong); color: #FFFFFF; }
+.l24-kq.lo { background: var(--be-mat-2); color: var(--chu-2); font-weight: 500; }
 .l24-giai { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--be-mat-2); line-height: 1.5; }
 .l24-giai p { margin: 0; }
 .l24-giai .l24-nguon { margin-top: 8px; font-size: .78125rem; color: var(--chu-2); }
