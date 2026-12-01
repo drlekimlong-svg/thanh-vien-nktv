@@ -923,16 +923,21 @@ async function manXacNhan(vung) {
 async function manBaoCao(vung) {
   const nam = namHoc();
   const ds = await S.db.baoCaoChuyenCan(nam.tu, nam.den);
-  let nha = '';
+  let nha = '', xep = '';
   const vungDs = h('div');
   const pt = (x) => x.tong ? Math.round((x.dung + x.tre) / x.tong * 100) : 0;
+  // Sắp xếp ổn định: cùng mức chuyên cần thì giữ thứ tự tên như máy chủ trả.
+  const XEP = { cao: (a, b) => pt(b) - pt(a), thap: (a, b) => pt(a) - pt(b) };
+  const hangChon = (muc, lay, chon) => h('div', { class: 'chon-ngang' }, muc.map(([v, c]) => h('button', { class: 'vien', type: 'button', 'data-v': v, 'aria-pressed': lay() === v ? 'true' : 'false', onclick: (e) => { chon(v); e.currentTarget.parentElement.querySelectorAll('.vien').forEach(n => n.setAttribute('aria-pressed', n.dataset.v === v ? 'true' : 'false')); ve(); } }, c)));
   const ve = () => {
     const kq = ds.filter(x => dungNha(x, nha));
+    if (XEP[xep]) kq.sort(XEP[xep]);
     dat(vungDs, kq.length ? h('div', { class: 'nhom' }, kq.map(x => dong({ tieu: x.ho_ten, phu: `${moTaTV(x)} · ${x.dung + x.tre}/${x.tong} buổi · Trễ ${x.tre} · Phép ${x.phep} · Vắng ${x.vang}`, sau: pt(x) + '%' }))) : rong(ds.length ? 'Chưa có ai trong nhóm này ở các buổi đã đóng. Người mới chỉ được tính từ ngày vào CLB.' : 'Chưa có buổi nào đã đóng để tính chuyên cần.'));
   };
   dat(vung, thanhNho('Chuyên cần'),
     h('p', { class: 'tieu-de-phu', style: 'margin-top:4px;text-align:center' }, 'Năm học ' + nam.nhan + ' · Chỉ tính các buổi đã đóng'),
-    h('div', { class: 'chon-ngang' }, [['', 'Tất cả'], ...DS_NHA.map(n => [n, n]), [KHONG_NHA, 'Chưa có nhà']].map(([v, c]) => h('button', { class: 'vien', type: 'button', 'data-v': v, 'aria-pressed': nha === v ? 'true' : 'false', onclick: (e) => { nha = v; e.currentTarget.parentElement.querySelectorAll('.vien').forEach(n => n.setAttribute('aria-pressed', n.dataset.v === v ? 'true' : 'false')); ve(); } }, c))),
+    hangChon([['', 'Tất cả'], ...DS_NHA.map(n => [n, n]), [KHONG_NHA, 'Chưa có nhà']], () => nha, (v) => { nha = v; }),
+    hangChon([['', 'Theo tên'], ['cao', 'Chuyên cần cao trước'], ['thap', 'Chuyên cần thấp trước']], () => xep, (v) => { xep = v; }),
     vungDs,
     ds.length ? h('button', { class: 'nut phu day', type: 'button', onclick: () => taiCSV(`chuyen-can-${nam.nhan}.csv`, [['Mã', 'Họ và tên', 'Generation', 'Nhà', 'Cấp', 'Tổng buổi', 'Đúng giờ', 'Trễ', 'Có phép', 'Vắng', 'Chuyên cần (%)'], ...ds.map(x => [x.ma, x.ho_ten, x.gen, x.nha, x.cap, x.tong, x.dung, x.tre, x.phep, x.vang, pt(x)])]) }, 'Xuất CSV') : null);
   ve();
