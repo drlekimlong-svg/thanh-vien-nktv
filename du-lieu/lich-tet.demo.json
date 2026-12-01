@@ -1,0 +1,136 @@
+{
+ "nguong": 8,
+ "junior_cho_nha": true,
+ "cau": [
+  {
+   "o": 1,
+   "cau_hoi": "Câu mẫu Tết số 1: đây là chỗ điền một câu đố vui ngày Tết, không phải câu thật?",
+   "lua_chon": [
+    "Phương án A",
+    "Phương án B",
+    "Phương án C",
+    "Phương án D"
+   ],
+   "dung": 1,
+   "giai_thich": "Giải thích mẫu, không phải nội dung thật.",
+   "nguon": "Nguồn mẫu"
+  },
+  {
+   "o": 2,
+   "cau_hoi": "Câu mẫu Tết số 2: đây là chỗ điền một câu đố vui ngày Tết, không phải câu thật?",
+   "lua_chon": [
+    "Phương án A",
+    "Phương án B",
+    "Phương án C",
+    "Phương án D"
+   ],
+   "dung": 2,
+   "giai_thich": "Giải thích mẫu, không phải nội dung thật.",
+   "nguon": "Nguồn mẫu"
+  },
+  {
+   "o": 3,
+   "cau_hoi": "Câu mẫu Tết số 3: đây là chỗ điền một câu đố vui ngày Tết, không phải câu thật?",
+   "lua_chon": [
+    "Phương án A",
+    "Phương án B",
+    "Phương án C",
+    "Phương án D"
+   ],
+   "dung": 3,
+   "giai_thich": "Giải thích mẫu, không phải nội dung thật.",
+   "nguon": "Nguồn mẫu"
+  },
+  {
+   "o": 4,
+   "cau_hoi": "Câu mẫu Tết số 4: đây là chỗ điền một câu đố vui ngày Tết, không phải câu thật?",
+   "lua_chon": [
+    "Phương án A",
+    "Phương án B",
+    "Phương án C",
+    "Phương án D"
+   ],
+   "dung": 0,
+   "giai_thich": "Giải thích mẫu, không phải nội dung thật.",
+   "nguon": "Nguồn mẫu"
+  },
+  {
+   "o": 5,
+   "cau_hoi": "Câu mẫu Tết số 5: đây là chỗ điền một câu đố vui ngày Tết, không phải câu thật?",
+   "lua_chon": [
+    "Phương án A",
+    "Phương án B",
+    "Phương án C",
+    "Phương án D"
+   ],
+   "dung": 1,
+   "giai_thich": "Giải thích mẫu, không phải nội dung thật.",
+   "nguon": "Nguồn mẫu"
+  },
+  {
+   "o": 6,
+   "cau_hoi": "Câu mẫu Tết số 6: đây là chỗ điền một câu đố vui ngày Tết, không phải câu thật?",
+   "lua_chon": [
+    "Phương án A",
+    "Phương án B",
+    "Phương án C",
+    "Phương án D"
+   ],
+   "dung": 2,
+   "giai_thich": "Giải thích mẫu, không phải nội dung thật.",
+   "nguon": "Nguồn mẫu"
+  },
+  {
+   "o": 7,
+   "cau_hoi": "Câu mẫu Tết số 7: đây là chỗ điền một câu đố vui ngày Tết, không phải câu thật?",
+   "lua_chon": [
+    "Phương án A",
+    "Phương án B",
+    "Phương án C",
+    "Phương án D"
+   ],
+   "dung": 3,
+   "giai_thich": "Giải thích mẫu, không phải nội dung thật.",
+   "nguon": "Nguồn mẫu"
+  },
+  {
+   "o": 8,
+   "cau_hoi": "Câu mẫu Tết số 8: đây là chỗ điền một câu đố vui ngày Tết, không phải câu thật?",
+   "lua_chon": [
+    "Phương án A",
+    "Phương án B",
+    "Phương án C",
+    "Phương án D"
+   ],
+   "dung": 0,
+   "giai_thich": "Giải thích mẫu, không phải nội dung thật.",
+   "nguon": "Nguồn mẫu"
+  },
+  {
+   "o": 9,
+   "cau_hoi": "Câu mẫu Tết số 9: đây là chỗ điền một câu đố vui ngày Tết, không phải câu thật?",
+   "lua_chon": [
+    "Phương án A",
+    "Phương án B",
+    "Phương án C",
+    "Phương án D"
+   ],
+   "dung": 1,
+   "giai_thich": "Giải thích mẫu, không phải nội dung thật.",
+   "nguon": "Nguồn mẫu"
+  },
+  {
+   "o": 10,
+   "cau_hoi": "Câu mẫu Tết số 10: đây là chỗ điền một câu đố vui ngày Tết, không phải câu thật?",
+   "lua_chon": [
+    "Phương án A",
+    "Phương án B",
+    "Phương án C",
+    "Phương án D"
+   ],
+   "dung": 2,
+   "giai_thich": "Giải thích mẫu, không phải nội dung thật.",
+   "nguon": "Nguồn mẫu"
+  }
+ ]
+}

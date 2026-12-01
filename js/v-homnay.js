@@ -8,7 +8,7 @@ import { suKienBuoi, nhanDon } from './v-lich.js';
 import { taoMa, BUOC } from './ma-dong.js';
 import { khoiKhaoSat } from './v-khaosat.js';
 import { khoiViecCuaToi } from './v-viec.js';
-import { giaiDoan, ngayLe, boCauLe, chuDen, dongDemNguoc, dayDen, lopTuyet, anhLinhVatLe } from './mua-le.js';
+import { giaiDoan, ngayLe, boCauLe, chuDen, chuTet, dongDemNguoc, dayDen, lopTuyet, maiRoi, canhMai, anhLinhVatLe } from './mua-le.js';
 
 const C = window.NKTV_CONFIG;
 export const linkThe = (khoa) => (S.demo ? location.origin + location.pathname + '?demo=tv&' : C.appUrl + '?') + 'the=' + khoa;
@@ -121,8 +121,8 @@ export async function manHomNay(vung) {
   const [buoi, tb, doc, bai, khaoSat, the24, donToi, viecToi] = await Promise.all([
     S.db.dsBuoi(new Date(Date.now() - 6 * 3600e3).toISOString()),
     S.db.dsThongBao(), S.db.daDoc(S.toi.id), S.db.baiCuaToi().catch(() => []), khoiKhaoSat(),
-    // Lịch 24 ô tới Giáng sinh: chỉ nạp trong mùa Giáng sinh (câu hỏi về CLB, anh Long chốt 25/11/2026).
-    pha === 'giang-sinh' ? import('./lich-24-o.js').then(m => m.theLich24O(ngayMua)).catch(() => null) : null,
+    // Lịch 24 ô tới Giáng sinh và Lịch Tết 10 ô: chỉ nạp trong mùa Giáng sinh, Tết; lich-24-o.js tự quyết hiện hay không.
+    pha === 'giang-sinh' || pha === 'tet' ? import('./lich-24-o.js').then(m => m.theLich24O(ngayMua)).catch(() => null) : null,
     S.db.donCuaToi(S.toi.id).catch(() => []),
     // Việc của bạn và lời nhắc khai khối (migration 0026); lỗi máy chủ thì bỏ qua để Hôm nay vẫn mở được.
     khoiViecCuaToi().catch(() => null)
@@ -171,14 +171,15 @@ export async function manHomNay(vung) {
   dat(vung,
     h('section', { class: 'hero-hom-nay co-linh-vat' },
       // Mùa lễ: tuyết và dây đèn là con đầu tiên, không nhận chạm, nên nằm dưới mọi chữ và nút.
-      pha ? [lopTuyet(), dayDen()] : null,
+      pha === 'tet' ? [maiRoi(), canhMai()] : pha ? [lopTuyet(), dayDen()] : null,
       h('div', { class: 'hero-dau' },
         h('img', { class: 'logo-trang', src: 'img/logo.webp', alt: 'Logo CLB Ngoại khoa Trưng Vương' }),
         // Tên CLB bằng hạt sáng (anh Long thử 24/11/2026); bấm để đổi sang ba chặng của câu chuyện trung tâm.
         // Mùa lễ: chữ đèn "Cozy Christmas" / "Happy New Year" thay chỗ, bỏ hạt (anh Long 25/11/2026: có logo rồi, không cần tên).
-        pha ? chuDen(pha) : chuHat(['CLB Ngoại khoa\nTrưng Vương', 'Đón Nhận', 'Trưởng thành', 'Trao lại']),
+        pha === 'tet' ? chuTet(ngayMua) : pha ? chuDen(pha) : chuHat(['CLB Ngoại khoa\nTrưng Vương', 'Đón Nhận', 'Trưởng thành', 'Trao lại']),
         nutGiaoDien('tren-xanh')),
-      pha ? dongDemNguoc(ngayMua, pha) : null,
+      // Tết: sau Mùng 10 dòng đếm ngược cần số ngày tới buổi kế tiếp (tính như biến con trong loiChao).
+      pha ? dongDemNguoc(ngayMua, pha, toi ? Math.round((new Date(giaTriNgay(toi.bat_dau) + 'T12:00:00+07:00') - new Date(giaTriNgay(Date.now()) + 'T12:00:00+07:00')) / 864e5) : undefined) : null,
       h('h1', null, thuDai(Date.now()), ' ', ngayNgan(Date.now())),
       h('p', { class: 'loi-chao' }, loiChao(toi, pha)),
       moTa ? h('div', { class: 'phu' }, moTa) : null,

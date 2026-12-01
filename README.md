@@ -145,3 +145,17 @@ Anh Long duyệt kế hoạch 0.2 (`TAI_LIEU_APP_THANH_VIEN/GIAO_DIEN_GIANG_SINH
 **Tính sao (migration 0029, anh Long 01/12/2026):** mở ô thì máy chủ mới trả câu và bắt đầu tính 30 giây; trả lời lần đầu đúng là ô vàng có ngôi sao, sai hoặc hết giờ là ô xanh có cây thông. Chỉ tính trong ngày của ô (`l24_cau.han`, mặc định cùng ngày); qua ngày chưa trả lời thì mở ra chỉ xem đáp án. Sau ô cuối, quản trị vào Công cụ › Lịch 24 ô · bảng sao để chốt: mỗi người từ 21 sao có một dòng điểm cộng (0027), Senior +1 cho nhà, nhà Byakko +2, Junior +1 điểm riêng không tính cho nhà, Ban cố vấn không tính. Bấm chốt lại chỉ ghi thêm người chưa có. Tự kiểm máy chủ: `supabase/kiem/0029_lich_24_o.sql` (chạy trong giao dịch, tự hoàn tác); phía app: `tools/kiem_mua_le.html`. Thử chốt trong bản chạy thử: `?demo=admin&mua=giang-sinh&ngay=2026-12-25#quan-ly/sao-24`.
 
 Tệp: `js/mua-le.js`, `js/lich-24-o.js`, `css/giang-sinh.css`, `img/le/`, sửa nhỏ ở `js/app.js`, `js/v-homnay.js`, `js/v-congcu.js`.
+
+## Mùa Tết (anh Long duyệt 01/12/2026, phương án "Mai vàng")
+
+Kế hoạch ở `TAI_LIEU_APP_THANH_VIEN/GIAO_DIEN_TET_2026-12-01/`. Tết theo âm lịch nên mỗi năm thêm một dòng vào `TET` trong `js/mua-le.js` (Mùng 1 và 23 tháng Chạp); năm chưa có dòng thì mùa Tết không bật.
+
+- **Khung ngày:** Mùng 1 trừ 19 ngày đến Mùng 1 cộng 15 ngày (2027: 18/01–21/02). `mua-le.js` đổi giữa `css/giang-sinh.css` và `css/tet.css`, gắn `<html data-mua="tet">`.
+- **Giao diện:** chữ "Xuân Đinh Mùi" (ba ngày Tết: "Chúc Mừng Năm Mới") cạnh logo, cành mai sau mascot, cánh mai rơi nửa phải, dải mép trái vàng, dòng đếm ngược theo âm lịch, lời chúc Tết, mascot Tết (`img/le/tet/`).
+- **Lịch Tết 10 ô** (thẻ "Cây mai ngày Tết", `js/lich-24-o.js`): từ 23 tháng Chạp đến Mùng 3 (30/01–08/02/2027), mỗi ngày một câu đố vui ngày Tết (anh Long đổi từ câu sơ cứu: ngày Tết tránh chuyện xui rủi), 30 giây, chỉ tính trong ngày. Đúng là bông mai nở, sai hoặc hết giờ là nụ xanh. Ngưỡng 8/10, luật điểm như Giáng sinh nhưng Junior đã xếp nhà ở Tất niên tính cho nhà (`l24_dot.junior_cho_nha`). Nhà có tổng điểm cộng cao nhất được rút thêm một phong bao lì xì ở buổi sinh hoạt đầu tiên sau Tết; hòa thì các nhà đồng hạng cùng được rút (bảng mai ghi rõ).
+- **Chạy thử:** `?demo=tv&mua=tet&ngay=2027-01-30#hom-nay` (thêm `ngay=2027-02-06` cho Mùng 1, `ngay=2027-02-13` cho đầu xuân; `?demo=admin&mua=tet&ngay=2027-02-10#quan-ly/sao-24` thử bảng mai và chốt điểm). Bản chạy thử đọc `du-lieu/lich-tet.demo.json` (10 câu giả, không phải câu thật).
+- **Nạp câu Tết:** điền CSV như Lịch 24 ô (cột `o_ngay` 1–10), rồi `python -I tools/lich_24_o.py <csv> --dot tet-2027 --bat-dau 2027-01-30` ghi `private/lich_tet-2027.sql` (ô k mở và nhận trả lời ngày bat_dau + k − 1). Tệp SQL có đáp án, không đưa vào kho.
+- **Máy chủ:** migration `0030_lich_o_nhieu_dot.sql` (bảng đợt `l24_dot`, hàm nhận thêm `p_dot`, `bang_sao_24` trả tổng điểm theo nhà). Chưa áp khi viết mục này; giữa chừng app cũ gọi không truyền đợt vẫn đúng như trước.
+- **Bật, tắt:** cùng công tắc với mùa lễ cuối năm (Công cụ › Giao diện mùa lễ); nhãn "Tự động" ghi cả hai khung ngày.
+
+Tệp Tết: `css/tet.css`, `js/mua-le.js` (lõi), `js/lich-24-o.js`, `js/v-homnay.js`, `js/demo-lich24.js`, `du-lieu/lich-tet.demo.json`, `img/le/tet/`, `tools/lich_24_o.py`.

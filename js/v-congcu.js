@@ -4,7 +4,7 @@
 import { S } from './state.js';
 import { h, dat, dong, nhom, bieuTuong, rong, toast, NHA, moTaTV, tenDep, ngayGio, giaTriNgay, oBat, oChon, thu } from './ui.js';
 import { manQuanLy, thanhNho } from './v-quanly.js';
-import { muaChung, mayDaTat, datMay, cheDoQT, apMuaLe, phaTheoNgay, ngayLe } from './mua-le.js';
+import { muaChung, mayDaTat, datMay, cheDoQT, apMuaLe, dotLich, ngayLe } from './mua-le.js';
 
 const icon = (t) => h('div', { class: 'bieu-tuong' }, bieuTuong(t));
 
@@ -14,7 +14,7 @@ const nhomMuaLe = () => {
     muaChung() ? oBat('Trang trí mùa lễ trên máy này', { checked: !mayDaTat(), onchange: (e) => {
       datMay(e.target.checked); toast(e.target.checked ? 'Đã bật trang trí trên máy này' : 'Đã tắt trang trí trên máy này');
     } }) : null,
-    S.toi.la_quan_tri ? oChon('Giao diện mùa lễ cho cả CLB', [['tu_dong', 'Tự động theo ngày (01/12–03/01)'], ['bat', 'Bật ngay'], ['tat', 'Tắt']], cheDoQT(), { onchange: async (e) => {
+    S.toi.la_quan_tri ? oChon('Giao diện mùa lễ cho cả CLB', [['tu_dong', 'Tự động theo ngày (Giáng sinh, Tết)'], ['bat', 'Bật ngay'], ['tat', 'Tắt']], cheDoQT(), { onchange: async (e) => {
       const v = e.target.value;
       if (await thu(() => S.db.datCaiDat('giang_sinh', v), 'Đã lưu')) { S.caiDat.giang_sinh = v; apMuaLe(); dispatchEvent(new HashChangeEvent('hashchange')); }
       else e.target.value = cheDoQT();
@@ -25,8 +25,10 @@ const nhomMuaLe = () => {
 
 const dsCongCu = () => [
   S.toi.la_quan_tri ? dong({ truoc: icon('xuc_xac'), tieu: 'Gọi ngẫu nhiên', phu: 'Một Junior, một Senior hoặc một nhà trong số người đang có mặt', href: '#quan-ly/goi' }) : null,
-  // Lịch 24 ô (migration 0029): bảng sao và chốt điểm, hiện theo ngày 01/12–03/01 kể cả khi tắt trang trí.
-  S.toi.la_quan_tri && phaTheoNgay(ngayLe()) ? dong({ truoc: icon('sao'), tieu: 'Lịch 24 ô · bảng sao', phu: 'Sao theo nhà, theo thành viên; chốt điểm cộng sau 24/12', href: '#quan-ly/sao-24' }) : null,
+  // Lịch ô (migration 0029, nhiều đợt 0030): bảng sao và chốt điểm, hiện theo đợt (Giáng sinh, Tết) kể cả khi tắt trang trí.
+  S.toi.la_quan_tri && dotLich(ngayLe()) ? (dotLich(ngayLe()).startsWith('tet-')
+    ? dong({ truoc: icon('sao'), tieu: 'Lịch Tết · bảng mai', phu: 'Mai theo nhà, theo thành viên; chốt điểm sau Mùng 3', href: '#quan-ly/sao-24' })
+    : dong({ truoc: icon('sao'), tieu: 'Lịch 24 ô · bảng sao', phu: 'Sao theo nhà, theo thành viên; chốt điểm cộng sau 24/12', href: '#quan-ly/sao-24' })) : null,
   // Cùng điều kiện với v-lichtuan.js.
   // Phân công & lịch bận (migration 0026): mọi thành viên CLB đang sinh hoạt; mức chi tiết do máy chủ quyết theo quyền điều phối.
   S.toi.loai === 'thanh_vien' && S.toi.hoat_dong === true ? dong({ truoc: icon('nguoi'), tieu: 'Lịch tuần & phân công', phu: 'Lịch thi các khối, chương trình và việc của CLB', href: '#dieu-phoi' }) : null,

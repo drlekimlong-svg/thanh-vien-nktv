@@ -1,13 +1,13 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>Tự kiểm mùa lễ</title>
-<!-- Tự kiểm js/mua-le.js (giai đoạn theo ngày, đếm ngược, bộ câu, tư thế mascot, thứ tự công tắc)
+<!-- Tự kiểm js/mua-le.js (giai đoạn theo ngày, đếm ngược, bộ câu, tư thế mascot, thứ tự công tắc; Tết từ 01/12/2026)
      và js/lich-24-o.js (trạng thái ô, luật điểm; phía máy chủ tự kiểm bằng supabase/kiem/0029_lich_24_o.sql).
      Mở qua máy chủ chạy thử, ví dụ http://127.0.0.1:8768/app-thanh-vien/tools/kiem_mua_le.html; trang ghi "KIỂM OK" hoặc dòng lỗi. -->
 <pre id="kq">Đang kiểm…</pre>
 <script type="module">
 import { S } from '../js/state.js';
-import { phaTheoNgay, demNguoc, boCauLe, anhLinhVatLe, giaiDoan, KHOA_MAY } from '../js/mua-le.js';
+import { phaTheoNgay, demNguoc, boCauLe, anhLinhVatLe, giaiDoan, KHOA_MAY, canChi, nhanAmLich, dotLich } from '../js/mua-le.js';
 import { trangThaiO, luatDiem, NGUONG } from '../js/lich-24-o.js';
 const loi = [];
 let so = 0;
@@ -54,5 +54,37 @@ bang('Senior 20 sao: không điểm', ld('Senior', 'Byakko', 20), '{"diem":0,"nh
 bang('Junior: +1 điểm riêng', ld('Junior', null, 21), '{"diem":1,"nha":null}');
 bang('Junior có nhà vẫn không tính cho nhà', ld('Junior', 'Byakko', 22), '{"diem":1,"nha":null}');
 bang('Ban cố vấn: không tính điểm', ld('Ban cố vấn', 'Kirin', 24), '{"diem":0,"nha":null}');
+// Tết Đinh Mùi 2027 (anh Long chốt 01/12/2026): bật 18/01–21/02; Mùng 1 thứ Bảy 06/02, giao thừa 05/02 (29 Chạp), 23 Chạp 30/01.
+[['2027-01-17', null], ['2027-01-18', 'tet'], ['2027-02-06', 'tet'], ['2027-02-21', 'tet'], ['2027-02-22', null], ['2028-01-20', null]]
+  .forEach(([n, p]) => bang('pha Tết ' + n, phaTheoNgay(n), p));
+bang('can chi 2026', canChi(2026), 'Bính Ngọ'); bang('can chi 2027', canChi(2027), 'Đinh Mùi'); bang('can chi 2028', canChi(2028), 'Mậu Thân');
+[['2027-01-18', 'Còn 19 ngày tới Tết Đinh Mùi'], ['2027-01-30', '23 tháng Chạp, tiễn ông Công ông Táo'], ['2027-02-04', 'Còn 2 ngày tới Tết Đinh Mùi'],
+ ['2027-02-05', 'Tối nay giao thừa'], ['2027-02-06', 'Mùng 1 Tết Đinh Mùi'], ['2027-02-08', 'Mùng 3 Tết'], ['2027-02-15', 'Mùng 10 Tết'],
+ ['2027-02-20', 'Rằm tháng Giêng'], ['2027-02-17', '12 tháng Giêng']]
+  .forEach(([n, c]) => bang('đếm ngược Tết ' + n, demNguoc(n, 'tet'), c));
+bang('đếm ngược tới buổi đầu xuân', demNguoc('2027-02-16', 'tet', 12), 'Còn 12 ngày tới buổi đầu xuân');
+[['2027-01-30', '23 Chạp'], ['2027-02-05', '29 Chạp'], ['2027-02-06', 'Mùng 1'], ['2027-02-08', 'Mùng 3']]
+  .forEach(([n, c]) => bang('nhãn âm lịch ' + n, nhanAmLich(n), c));
+[['2026-11-30', null], ['2026-12-10', 'giang-sinh-2026'], ['2027-01-20', 'giang-sinh-2026'], ['2027-01-30', 'tet-2027'], ['2027-03-07', 'tet-2027'], ['2027-03-08', null]]
+  .forEach(([n, c]) => bang('đợt Lịch ô ' + n, dotLich(n), c));
+// Lời chúc viết sẵn dấu cách không ngắt giữa âm tiết từ ghép: so chữ thì đổi về dấu cách thường.
+const cauTet = (n) => boCauLe(n, 'tet').map(c => c.replace(/ /g, ' '));
+const tetLoi = ['2027-01-20', '2027-01-30', '2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-12', '2027-02-20'].flatMap(n => boCauLe(n, 'tet'));
+bang('câu riêng 23 Chạp', boCauLe('2027-01-30', 'tet').length === 1 && cauTet('2027-01-30')[0].includes('ông Táo'), true);
+bang('câu riêng Mùng 1', cauTet('2027-02-06')[0].includes('An khang'), true);
+bang('câu riêng Rằm', cauTet('2027-02-20')[0].startsWith('Rằm'), true);
+bang('bộ Đầu xuân có năm can chi', cauTet('2027-02-12').some(c => c.includes('Năm Đinh Mùi')), true);
+bang('không còn {cc}, không dấu chấm than', tetLoi.some(c => c.includes('{cc}') || c.includes('!')), false);
+S.toi = { loai: 'thanh_vien', cap: 'Senior', nha: 'Kirin' }; bang('bộ Đón Tết của Senior', boCauLe('2027-01-20', 'tet').length, 5);
+S.toi = { loai: 'thanh_vien', cap: 'Junior', nha: null }; bang('Junior chưa xếp nhà có thêm câu Tất niên', boCauLe('2027-01-20', 'tet').some(c => c.includes('Tất')), true);
+bang('mascot Tết trước Tết: 1 hoặc 3', /^img\/le\/tet\/byakko-[13]\.webp$/.test(anhLinhVatLe('byakko', 't1', '2027-01-20', 'tet')), true);
+bang('mascot Mùng 1–3: 1, 2 hoặc 4', ['t1', 't2', 't3', 't4', 't5'].every(id => /-[124]\.webp$/.test(anhLinhVatLe('koi', id, '2027-02-07', 'tet'))), true);
+bang('mascot đầu xuân: 2, 3 hoặc 4', ['t1', 't2', 't3', 't4', 't5'].every(id => /-[234]\.webp$/.test(anhLinhVatLe('kirin', id, '2027-02-12', 'tet'))), true);
+// Lịch Tết dùng luật Giáng sinh với ngưỡng của đợt (8); junior_cho_nha chỉ đổi khi anh chốt (migration 0030, bảng l24_dot).
+const ldt = (cap, nha, sao, jcn) => JSON.stringify(luatDiem({ cap, nha }, sao, 8, jcn));
+bang('Tết: Senior 8 bông +1 cho nhà', ldt('Senior', 'Kirin', 8, false), '{"diem":1,"nha":"Kirin"}');
+bang('Tết: Senior 7 bông không điểm', ldt('Senior', 'Kirin', 7, false), '{"diem":0,"nha":null}');
+bang('Tết: Junior có nhà, luật Giáng sinh: +1 riêng', ldt('Junior', 'Kirin', 9, false), '{"diem":1,"nha":null}');
+bang('Tết: Junior có nhà, junior_cho_nha: +1 cho nhà', ldt('Junior', 'Byakko', 9, true), '{"diem":2,"nha":"Byakko"}');
 document.getElementById('kq').textContent = loi.length ? 'LỖI\n' + loi.join('\n') : 'KIỂM OK (' + so + ' phép)';
 </script>

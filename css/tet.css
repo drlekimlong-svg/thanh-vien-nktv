@@ -1,0 +1,105 @@
+/* Lớp giao diện Tết Nguyên đán, phương án "Mai vàng" (anh Long duyệt 01/12/2026; bản xem thử ở TAI_LIEU_APP_THANH_VIEN/GIAO_DIEN_TET_2026-12-01).
+   js/mua-le.js nạp tệp này và gắn <html data-mua="tet"> trong khung 18/01–21/02/2027; css/giang-sinh.css không nạp cùng lúc, nên tệp này tự đủ.
+   Tắt thì không nạp, không gắn: app y như cũ. Giữ bộ nhận diện: dải xanh #1D5C42 ở cả sáng và tối, NKTV Serif + Be Vietnam Pro, logo.
+   Không đổi --chinh, --nut-nen, màu chữ, thanh tab. */
+
+/* ---------- Màu mùa Tết ---------- */
+:root[data-mua="tet"] {
+  --tet-vang: #F2D58A; --tet-kim: #E2BE62; --tet-mai: #F7D25C; --tet-nhan: #C9962F;
+  --tet-sao-nen: #FBEFC6; --tet-sao-chu: #8A5A00;   /* bông mai nở: ô đúng */
+  --tet-nu-nen: #E1EFE4; --tet-nu-chu: #1D5C42;     /* nụ xanh: ô sai hoặc hết giờ */
+  --chi-khau-tet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='20' viewBox='0 0 112 20' fill='none' stroke-linecap='round'%3E%3Cpath d='M3 12C17 11 31 13 45 12S63 11 70 12' stroke='%237E8FA0' stroke-opacity='.5' stroke-width='1.3'/%3E%3Cpath d='M10.8 17 13.2 7.4' stroke='%231D5C42' stroke-width='2.2'/%3E%3Cellipse cx='13.5' cy='5.8' rx='2.3' ry='1.6' stroke='%231D5C42' stroke-width='1.4'/%3E%3Cpath d='M26.8 17 29.2 7.4' stroke='%23C9962F' stroke-width='2.2'/%3E%3Cellipse cx='29.5' cy='5.8' rx='2.3' ry='1.6' stroke='%23C9962F' stroke-width='1.4'/%3E%3Cpath d='M42.8 17 45.2 7.4' stroke='%231D5C42' stroke-width='2.2'/%3E%3Cellipse cx='45.5' cy='5.8' rx='2.3' ry='1.6' stroke='%231D5C42' stroke-width='1.4'/%3E%3Cpath d='M58.8 17 61.2 7.4' stroke='%23C9962F' stroke-width='2.2'/%3E%3Cellipse cx='61.5' cy='5.8' rx='2.3' ry='1.6' stroke='%23C9962F' stroke-width='1.4'/%3E%3Cpath d='M63.8 5.6C72 2.6 76 15 85 13.4S93 9.6 95.5 9' stroke='%231D5C42' stroke-width='1.3'/%3E%3Cpath d='M95.5 9A7.2 7.2 0 0 1 109.6 11.2' stroke='%237E8FA0' stroke-width='2'/%3E%3Cpath d='M109.6 11.2l-.2 3.4' stroke='%237E8FA0' stroke-width='1.5'/%3E%3Ccircle cx='95.5' cy='9' r='1.1' fill='%237E8FA0' stroke='none'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-mua="tet"]:not([data-theme="light"]) { --tet-sao-nen: #3B3219; --tet-sao-chu: #F2D58A; --tet-nu-nen: #24392E; --tet-nu-chu: #A8DDBC;
+    --chi-khau-tet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='20' viewBox='0 0 112 20' fill='none' stroke-linecap='round'%3E%3Cpath d='M3 12C17 11 31 13 45 12S63 11 70 12' stroke='%238292A2' stroke-opacity='.5' stroke-width='1.3'/%3E%3Cpath d='M10.8 17 13.2 7.4' stroke='%236FCF9C' stroke-width='2.2'/%3E%3Cellipse cx='13.5' cy='5.8' rx='2.3' ry='1.6' stroke='%236FCF9C' stroke-width='1.4'/%3E%3Cpath d='M26.8 17 29.2 7.4' stroke='%23F2D58A' stroke-width='2.2'/%3E%3Cellipse cx='29.5' cy='5.8' rx='2.3' ry='1.6' stroke='%23F2D58A' stroke-width='1.4'/%3E%3Cpath d='M42.8 17 45.2 7.4' stroke='%236FCF9C' stroke-width='2.2'/%3E%3Cellipse cx='45.5' cy='5.8' rx='2.3' ry='1.6' stroke='%236FCF9C' stroke-width='1.4'/%3E%3Cpath d='M58.8 17 61.2 7.4' stroke='%23F2D58A' stroke-width='2.2'/%3E%3Cellipse cx='61.5' cy='5.8' rx='2.3' ry='1.6' stroke='%23F2D58A' stroke-width='1.4'/%3E%3Cpath d='M63.8 5.6C72 2.6 76 15 85 13.4S93 9.6 95.5 9' stroke='%236FCF9C' stroke-width='1.3'/%3E%3Cpath d='M95.5 9A7.2 7.2 0 0 1 109.6 11.2' stroke='%238292A2' stroke-width='2'/%3E%3Cpath d='M109.6 11.2l-.2 3.4' stroke='%238292A2' stroke-width='1.5'/%3E%3Ccircle cx='95.5' cy='9' r='1.1' fill='%238292A2' stroke='none'/%3E%3C/svg%3E"); }
+}
+:root[data-mua="tet"][data-theme="dark"] { --tet-sao-nen: #3B3219; --tet-sao-chu: #F2D58A; --tet-nu-nen: #24392E; --tet-nu-chu: #A8DDBC;
+  --chi-khau-tet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='20' viewBox='0 0 112 20' fill='none' stroke-linecap='round'%3E%3Cpath d='M3 12C17 11 31 13 45 12S63 11 70 12' stroke='%238292A2' stroke-opacity='.5' stroke-width='1.3'/%3E%3Cpath d='M10.8 17 13.2 7.4' stroke='%236FCF9C' stroke-width='2.2'/%3E%3Cellipse cx='13.5' cy='5.8' rx='2.3' ry='1.6' stroke='%236FCF9C' stroke-width='1.4'/%3E%3Cpath d='M26.8 17 29.2 7.4' stroke='%23F2D58A' stroke-width='2.2'/%3E%3Cellipse cx='29.5' cy='5.8' rx='2.3' ry='1.6' stroke='%23F2D58A' stroke-width='1.4'/%3E%3Cpath d='M42.8 17 45.2 7.4' stroke='%236FCF9C' stroke-width='2.2'/%3E%3Cellipse cx='45.5' cy='5.8' rx='2.3' ry='1.6' stroke='%236FCF9C' stroke-width='1.4'/%3E%3Cpath d='M58.8 17 61.2 7.4' stroke='%23F2D58A' stroke-width='2.2'/%3E%3Cellipse cx='61.5' cy='5.8' rx='2.3' ry='1.6' stroke='%23F2D58A' stroke-width='1.4'/%3E%3Cpath d='M63.8 5.6C72 2.6 76 15 85 13.4S93 9.6 95.5 9' stroke='%236FCF9C' stroke-width='1.3'/%3E%3Cpath d='M95.5 9A7.2 7.2 0 0 1 109.6 11.2' stroke='%238292A2' stroke-width='2'/%3E%3Cpath d='M109.6 11.2l-.2 3.4' stroke='%238292A2' stroke-width='1.5'/%3E%3Ccircle cx='95.5' cy='9' r='1.1' fill='%238292A2' stroke='none'/%3E%3C/svg%3E"); }
+
+/* Mũi chỉ khâu dưới tiêu đề các trang trong app: hai trong bốn mũi đổi sang vàng mai (chỉ trong .noi-dung). */
+:root[data-mua="tet"] .noi-dung .tieu-de-lon::after { background-image: var(--chi-khau-tet); }
+
+/* ---------- Dải xanh Hôm nay ---------- */
+/* Dải mép trái vàng (thay dải bạc), nắng vàng mờ quanh mascot. */
+:root[data-mua="tet"] .hero-hom-nay::before { background: linear-gradient(180deg, #F7DC8C, #C9962F); }
+:root[data-mua="tet"] .hero-hom-nay { background: radial-gradient(260px 200px at calc(100% - 40px) 46%, rgba(247, 210, 92, .16), rgba(247, 210, 92, 0) 70%), #1D5C42; }
+.hero-hom-nay .le-trang-tri { position: absolute; pointer-events: none; }
+
+/* Chữ cạnh logo thay chữ hạt: "Xuân Đinh Mùi", ba ngày Tết "Chúc Mừng Năm Mới" (chữ tiếng Việt, anh Long chốt). */
+.chu-tet { flex: 1; min-width: 0; min-height: 52px; margin: 0; display: flex; align-items: center; gap: 10px; white-space: nowrap;
+  font-family: var(--serif); font-style: italic; font-weight: 400; font-size: clamp(1.375rem, 6.4vw, 1.75rem); line-height: 1;
+  letter-spacing: .005em; color: #F6E3A6; font-feature-settings: "lnum" 1; }
+.chu-tet span { animation: tet-hien .9s ease-out both; }
+@keyframes tet-hien { from { opacity: 0; transform: translateY(4px); } }
+
+/* Dòng đếm ngược vàng trên ngày. */
+.hero-hom-nay .dem-nguoc { position: relative; display: flex; align-items: center; gap: 6px; margin: 0 0 -2px; font-size: .8125rem; font-weight: 600; line-height: 1.4; color: var(--tet-vang); }
+.dem-nguoc svg { width: 14px; height: 14px; flex: none; color: var(--tet-mai); }
+
+/* Cành mai sau mascot: tám bông nở lần lượt một lần. */
+.canh-mai { right: 0; top: calc(var(--dem-dau) + 104px); width: 150px; height: 114px; }
+.canh-mai .bong { transform-box: fill-box; transform-origin: center; animation: tet-no 1s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes tet-no { from { transform: scale(.15) rotate(-40deg); opacity: 0; } }
+
+/* Cánh mai rơi: hai lớp cánh vàng trượt chéo bằng transform (GPU), mỗi vòng trượt đúng một ô nền nên nối liền; khoảng 21 giây rồi đứng.
+   Chỉ ở nửa phải (từ phía cành mai), không bay qua chữ. */
+.mai-roi { top: 0; bottom: 0; right: 0; left: 48%; overflow: hidden; }
+.mai-roi::before, .mai-roi::after { content: ""; position: absolute; right: 0; bottom: 0; will-change: transform; }
+.mai-roi::before { top: -340px; left: -170px; background:
+    radial-gradient(5px 3.2px at 22px 30px, #F7D25C 60%, transparent 100%),
+    radial-gradient(4.4px 2.8px at 120px 92px, rgba(247, 210, 92, .85) 60%, transparent 100%),
+    radial-gradient(3.6px 2.4px at 70px 150px, rgba(255, 236, 170, .8) 60%, transparent 100%);
+  background-size: 170px 170px; animation: tet-roi-170 7s linear 3 both; }
+.mai-roi::after { top: -480px; left: -240px; opacity: .75; background:
+    radial-gradient(4.2px 2.8px at 60px 40px, #F7D25C 60%, transparent 100%),
+    radial-gradient(3.4px 2.2px at 190px 170px, rgba(255, 236, 170, .9) 60%, transparent 100%);
+  background-size: 240px 240px; animation: tet-roi-240 11s linear 2 both; }
+@keyframes tet-roi-170 { to { transform: translate(170px, 340px); } }
+@keyframes tet-roi-240 { to { transform: translate(240px, 480px); } }
+
+/* ---------- Thẻ "Lịch Tết 10 ô" (23 tháng Chạp đến Mùng 3): mỗi ngày một câu đố vui ngày Tết, tính mai (migration 0030) ----------
+   Ô đúng lần đầu là bông mai nở, sai hoặc hết giờ là nụ xanh; qua ngày chưa trả lời là ô viền. */
+.the-tet { display: block; margin-bottom: 24px; padding: 16px; border-radius: 16px; background: var(--be-mat); box-shadow: var(--bong), inset 0 3px 0 var(--tet-nhan); color: inherit; text-decoration: none; }
+.the-tet .dau { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.the-tet .tieu { font-weight: 600; }
+.the-tet .phu { margin: 4px 0 12px; font-size: .84375rem; line-height: 1.4; color: var(--chu-2); }
+.o-tet { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.o-tet > button { position: relative; aspect-ratio: 1.15; display: grid; place-items: center; min-width: 0; padding: 0; border: 0; border-radius: 10px; background: var(--be-mat-2); color: var(--chu-2);
+  font: inherit; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.o-tet > button small { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font-size: .625rem; font-weight: 500; opacity: .8; }
+.o-tet .l24-hinh { width: 26px; height: 26px; margin-top: -8px; }
+.o-tet > .lo { background: transparent; box-shadow: inset 0 0 0 1px var(--vien); }
+.o-tet > .khoa { opacity: .55; }
+.o-tet > .sao { background: var(--tet-sao-nen); color: var(--tet-sao-chu); }
+.o-tet > .thong { background: var(--tet-nu-nen); color: var(--tet-nu-chu); }
+.o-tet > .nay { background: #1D5C42; color: #fff; box-shadow: inset 0 0 0 2px #F2D58A; }
+.o-tet > button:focus-visible, .the-tet button.the-nhan:focus-visible, .l24-chon:focus-visible { outline: 2px solid var(--chinh); outline-offset: 2px; }
+.the-tet button.the-nhan { border: 0; font: inherit; cursor: pointer; }
+.l24-chan { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; margin-top: 12px; font-size: .8125rem; line-height: 1.4; color: var(--chu-2); }
+.dem-sao { display: inline-flex; align-items: center; gap: 4px; font-size: .8125rem; font-weight: 600; color: var(--chu-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dem-sao .l24-hinh { width: 14px; height: 14px; color: var(--tet-sao-chu); }
+.l24-hinh { display: inline-grid; place-items: center; }
+.l24-hinh svg { display: block; width: 100%; height: 100%; }
+
+/* Giao diện một câu hỏi (sheet), dùng chung với Lịch 24 ô */
+.l24-hoi { margin: 0 0 12px; font-size: 1rem; line-height: 1.5; font-weight: 600; }
+.l24-dong-ho { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: .84375rem; color: var(--chu-2); font-variant-numeric: tabular-nums; }
+.l24-nen { flex: 1; height: 6px; border-radius: 3px; background: var(--be-mat-2); overflow: hidden; }
+.l24-thanh { height: 100%; width: 100%; background: var(--chinh); border-radius: 3px; }
+.l24-lc { display: grid; gap: 8px; }
+.l24-chon { min-height: 48px; padding: 10px 14px; border: 1px solid var(--vien); border-radius: 12px; background: var(--be-mat); color: var(--chu); font: inherit; line-height: 1.4; text-align: left; cursor: pointer; }
+.l24-chon:disabled, div.l24-chon { cursor: default; color: var(--chu); }
+.l24-chon.dung { background: var(--chinh-nhat); border-color: var(--dung); color: var(--dung); font-weight: 600; }
+.l24-chon.sai { background: color-mix(in srgb, var(--vang) 16%, transparent); border-color: var(--vang); }
+.l24-kq { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; font-weight: 600; line-height: 1.4; }
+.l24-kq .l24-hinh { width: 20px; height: 20px; flex: none; }
+.l24-kq.sao { background: var(--tet-sao-nen); color: var(--tet-sao-chu); }
+.l24-kq.thong { background: var(--tet-nu-nen); color: var(--tet-nu-chu); }
+.l24-kq.lo { background: var(--be-mat-2); color: var(--chu-2); font-weight: 500; }
+.l24-giai { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--be-mat-2); line-height: 1.5; }
+.l24-giai p { margin: 0; }
+.l24-giai .l24-nguon { margin-top: 8px; font-size: .78125rem; color: var(--chu-2); }
+
+/* Giảm chuyển động: mọi thứ đứng yên ở trạng thái cuối. */
+@media (prefers-reduced-motion: reduce) { .mai-roi::before, .mai-roi::after, .canh-mai .bong, .chu-tet span { animation: none; } }

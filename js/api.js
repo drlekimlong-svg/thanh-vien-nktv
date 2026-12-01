@@ -61,6 +61,9 @@ async function dauDe(them) {
 }
 const rest = async (duong, tt = {}) => goiFetch(`${C.supabaseUrl}/rest/v1/${duong}`, Object.assign({}, tt, { headers: await dauDe(tt.headers) }));
 const rpc = (ten, than = {}) => rest('rpc/' + ten, { method: 'POST', body: JSON.stringify(than) });
+// shortcut: đợt Giáng sinh gọi không truyền đợt, để mã mới chạy được cả khi máy chủ chưa áp 0030 (sau 0030 máy chủ tự lấy
+// đợt đang chạy, là Giáng sinh tới 29/01/2027); bỏ hàm này sau khi đã áp 0030 và chốt điểm Giáng sinh 2026.
+const dotRpc = (dot) => dot && !dot.startsWith('giang-sinh-') ? dot : undefined;
 const them = (bang, o) => rest(bang, { method: 'POST', body: JSON.stringify(o), headers: { Prefer: 'return=representation' } });
 const sua = (bang, id, o) => rest(`${bang}?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify(o), headers: { Prefer: 'return=representation' } });
 const xoa = (bang, id) => rest(`${bang}?id=eq.${id}`, { method: 'DELETE' });
@@ -225,12 +228,12 @@ export const api = {
   xoaDiemCong: (id) => rpc('xoa_diem_cong', { p_id: id }),
   diemCongCua: (tv) => rpc('diem_cong_cua', { p_tv: tv }),
   diemCongNha: (tu, den) => rpc('diem_cong_nha', { p_tu: tu, p_den: den }),
-  // Lịch 24 ô tính sao (migration 0029).
-  lich24CuaToi: () => rpc('lich_24_cua_toi'),
-  moO24: (o) => rpc('mo_o_24', { p_o: o }),
-  traLoiO24: (o, chon) => rpc('tra_loi_o_24', { p_o: o, p_chon: chon }),
-  bangSao24: () => rpc('bang_sao_24'),
-  chotDiem24: () => rpc('chot_diem_24'),
+  // Lịch ô tính sao (migration 0029; nhiều đợt từ 0030). dot undefined thì JSON bỏ khóa và máy chủ lấy đợt đang chạy.
+  lich24CuaToi: (dot) => rpc('lich_24_cua_toi', { p_dot: dotRpc(dot) }),
+  moO24: (o, dot) => rpc('mo_o_24', { p_o: o, p_dot: dotRpc(dot) }),
+  traLoiO24: (o, chon, dot) => rpc('tra_loi_o_24', { p_o: o, p_chon: chon, p_dot: dotRpc(dot) }),
+  bangSao24: (dot) => rpc('bang_sao_24', { p_dot: dotRpc(dot) }),
+  chotDiem24: (dot) => rpc('chot_diem_24', { p_dot: dotRpc(dot) }),
   // Migration 0028: lịch cố định của CLB (ngày CLB, kỷ niệm, ngày lễ) và sinh nhật (chỉ ngày, tháng).
   dsNgayClb: () => rpc('ds_ngay_clb'),
   luuNgayClb: (id, p) => rpc('luu_ngay_clb', { p_id: id || null, p }),
