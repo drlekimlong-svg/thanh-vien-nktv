@@ -29,6 +29,11 @@ export const thuNgay = (iso) => tenThu(iso) + ' ' + ngayNgan(iso);
 export const tuanCua = (iso) => Array.from({ length: 7 }, (_, i) => congNgay(dauTuan(iso), i));
 /** Ca của một buổi sinh hoạt theo giờ bắt đầu (giờ Việt Nam): trước 12 giờ sáng, trước 17 giờ chiều, còn lại tối. */
 export const caCuaGio = (t) => { const g = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', hour12: false }).format(new Date(t))) % 24; return g < 12 ? 0 : g < 17 ? 1 : 2; };
+/** Các ca mà khoảng giờ 'HH:MM'–'HH:MM' chạm vào, cùng mốc với caCuaGio. Giờ đến không sau giờ từ là qua đêm: chỉ tính tới 24:00. */
+export function caTuGio(tu, den) {
+  const p = (s) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5)), a = p(tu), b = p(den) > a ? p(den) : 1440;
+  return [[0, 720], [720, 1020], [1020, 1440]].flatMap(([x, y], i) => a < y && b > x ? [i] : []);
+}
 
 /* ---------- Chuẩn bị dữ liệu tổng quan ---------- */
 /** Gắn chỉ mục vào `du` (một lần sau mỗi lần nạp). Người chưa khai khối mang khoi = CHUA_KHOI. */

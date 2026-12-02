@@ -3,7 +3,7 @@ import { S } from './state.js';
 import { h, dat, dong, nhom, oNhap, oChon, oBat, moSheet, xacNhan, thu, toast, rong, tenDep, ngayGio, giaTriNgay, boDau, datKhoiTV } from './ui.js';
 import {
   KHOI, tenKhoi, CA, LOAI_BAN, TT_VIEC, BAN_GOI_Y, homNay, congNgay, cachNgay, thuISO, dauTuan, tenThu, ngayNgan, thuNgay,
-  caCuaGio, chuanBi, banCua, banChinh, viecMo, treHan, xungThi
+  caCuaGio, caTuGio, chuanBi, banCua, banChinh, viecMo, treHan, xungThi
 } from './phan-cong-chung.js';
 
 const thanhNho = (tieu, href = '#quan-ly', nhan = 'Công cụ') => h('div', { class: 'thanh-nho' },
@@ -413,7 +413,7 @@ function moFormLich({ pham_vi, khoi, ban, sau }) {
   const loaiDs = laKhoi ? [['thi', 'Thi'], ['lam_sang', 'Lâm sàng']] : [['thi', 'Thi riêng'], ['truc', 'Trực'], ['lam_sang', 'Lâm sàng'], ['rieng', 'Việc riêng']];
   const st = {
     loai: ban ? ban.loai : loaiDs[0][0], tieu: ban ? ban.tieu_de || '' : '', ghi: ban ? ban.ghi_chu || '' : '',
-    ngay: new Set(ban ? [ban.lap ? ban.bd || ban.ngay : ban.ngay] : []), ca: new Set(ban ? ban.ca : []), lap: !!(ban && ban.lap),
+    ngay: new Set(ban ? [ban.lap ? ban.bd || ban.ngay : ban.ngay] : []), ca: new Set(ban ? ban.ca : []), tu: '', den_gio: '', lap: !!(ban && ban.lap),
     thu: new Set(ban && ban.lap ? ban.thuGoc || ban.thu : []), den: ban && ban.lap ? ban.den || ban.cuoi : '',
     bd: ban ? congNgay(t2, 35 * Math.max(0, Math.floor(cachNgay(t2, ban.lap ? ban.bd || ban.ngay : ban.ngay) / 35))) : t2
   };
@@ -454,8 +454,11 @@ function moFormLich({ pham_vi, khoi, ban, sau }) {
         if (!await xacNhan({ tieuDe: 'Xóa lịch này?', chu: ban.lap ? 'Lịch lặp hằng tuần bị xóa toàn bộ các buổi.' : 'Không khôi phục được.', nut: 'Xóa', nguy: true })) return;
         if (await thu(() => S.db.xoaLichBan(ban.id), 'Đã xóa lịch')) { dongSheet(); sau(); }
       };
-      const chipCa = [0, 1, 2].map(i => h('button', { class: 'vien', type: 'button', 'aria-pressed': String(st.ca.has(i)), onclick: () => { st.ca.has(i) ? st.ca.delete(i) : st.ca.add(i); ve(); } }, CA[i]));
+      // Có đủ giờ từ, giờ đến thì app tự chọn ca; người dùng vẫn bấm sửa ca được. Giờ chỉ để chọn ca, không lưu.
+      const doiGio = (k, v) => { st[k] = v; if (st.tu && st.den_gio) st.ca = new Set(caTuGio(st.tu, st.den_gio)); ve(); };
       function ve() {
+        const chipCa = [0, 1, 2].map(i => h('button', { class: 'vien', type: 'button', 'aria-pressed': String(st.ca.has(i)), onclick: () => { st.ca.has(i) ? st.ca.delete(i) : st.ca.add(i); ve(); } }, CA[i]));
+        const quaDem = st.tu && st.den_gio && st.den_gio <= st.tu;
         const ds35 = Array.from({ length: 35 }, (_, i) => congNgay(st.bd, i)), cuoi = ds35[34], so = dem();
         dat(than,
           h('div', { class: 'nhan-nhom' }, 'Loại'),
@@ -470,6 +473,9 @@ function moFormLich({ pham_vi, khoi, ban, sau }) {
             h('div', { class: 'vc-thang-luoi' }, THU_CHIP.map(t => h('span', { class: 'vc-th' }, t)),
               ds35.map(iso => h('button', { class: 'vc-ngay' + (iso === hn ? ' nay' : ''), type: 'button', 'aria-pressed': String(st.ngay.has(iso)), disabled: iso < hn, title: thuNgay(iso), onclick: () => chon(iso) },
                 String(Number(iso.slice(8))), iso.slice(8) === '01' || iso === ds35[0] ? h('small', null, '/' + Number(iso.slice(5, 7))) : null)))),
+          nhom('Giờ (app tự chọn ca)', oNhap('Từ', { type: 'time', value: st.tu, onchange: (e) => doiGio('tu', e.target.value) }),
+            oNhap('Đến', { type: 'time', value: st.den_gio, onchange: (e) => doiGio('den_gio', e.target.value) })),
+          quaDem ? h('p', { class: 'chu-nho', style: 'margin:-10px 0 12px' }, 'Qua đêm: phần sau 0 giờ thuộc ngày hôm sau. Cần thì thêm một lịch cho ngày đó, ca Sáng.') : null,
           h('div', { class: 'nhan-nhom' }, 'Ca (chọn nhiều)'), h('div', { class: 'vc-chips vc-pad' }, chipCa),
           nhom(null, oBat('Lặp hằng tuần', { checked: st.lap, onchange: (e) => {
             st.lap = e.target.checked;
