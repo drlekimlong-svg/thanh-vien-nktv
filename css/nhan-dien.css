@@ -210,6 +210,11 @@ button, input, select, textarea { font-family: inherit; }
 .chan-du-lieu { display: block; margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--vien); text-align: center; color: var(--chinh); text-decoration: none; }
 .chan-du-lieu .hang { font-weight: 600; font-size: 0.875rem; }
 .chan-du-lieu small { display: block; color: var(--chu-3); font-size: 0.75rem; margin-top: 3px; }
+/* Phiên bản app: dưới lối vào Dữ liệu cá nhân, cuối thanh bên máy tính */
+.phien-ngoai, .phien-ben { color: var(--chu-3); font-size: 0.6875rem; font-variant-numeric: tabular-nums; }
+.phien-ngoai { margin: 14px 0 0; text-align: center; }
+.phien-ben { display: none; }
+@media (min-width: 900px) { .phien-ben { display: block; margin-top: auto; padding: 12px 12px 0; white-space: pre-line; } }
 .logo-nho-ngoai { width: 64px; height: auto; display: block; margin: 0 auto 10px; }
 .man-du-lieu { justify-content: flex-start; max-width: 560px; }
 .man-du-lieu .logo-nho-ngoai { margin: 8px 0 10px; }

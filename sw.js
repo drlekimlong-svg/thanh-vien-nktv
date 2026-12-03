@@ -1,7 +1,7 @@
 // Service worker: đệm sẵn mã app để mở lại tức thì, mỗi lần đẩy bản mới thì đổi PHIEN.
 // Đừng sửa tay khối tu-dong: chạy `python tools/dong_goi_sw.py` sau mỗi lần sửa tệp của app.
 // <tu-dong> số phiên và danh sách tệp, do tools/dong_goi_sw.py ghi
-const PHIEN = 'nktv-9034468c67';
+const PHIEN = 'nktv-fdca44da26';
 const TEP = [
   './',
   './config.js',

@@ -1,6 +1,6 @@
 // Khởi động, đăng nhập, khung điều hướng.
 import { S, donDep } from './state.js';
-import { $, h, dat, dong, bieuTuong, oNhap, ngay, NHA, moTaTV, datKhoiTV, dangTai, dongHetSheet, anhDaiDien, bannerCLB } from './ui.js';
+import { $, h, dat, dong, bieuTuong, oNhap, ngay, NHA, moTaTV, datKhoiTV, dangTai, dongHetSheet, anhDaiDien, bannerCLB, phienBan } from './ui.js';
 import { api, chuanMa } from './api.js';
 import { manHomNay } from './v-homnay.js';
 import { manLich } from './v-lich.js';
@@ -130,7 +130,8 @@ function dungKhung() {
   dat(goc, h('div', { class: 'khung' },
     h('nav', { class: 'thanh-tab', 'aria-label': 'Điều hướng chính', id: 'thanh-tab' },
       h('div', { class: 'logo-ben' }, h('img', { src: 'img/logo.webp', alt: '' }), h('span', null, 'CLB Ngoại khoa', h('br'), 'Trưng Vương'), nutGiaoDien()),
-      h('div', { id: 'khung-tab', style: 'display:contents' })),
+      h('div', { id: 'khung-tab', style: 'display:contents' }),
+      h('div', { class: 'phien-ben' }, phienBan().replace(' · ', '\n'))),   // chỉ hiện ở thanh bên máy tính (hai dòng cho vừa); điện thoại xem cuối Hồ sơ
     // Logo CLB ở đầu mỗi màn trên điện thoại (máy tính đã có ở thanh bên).
     h('header', { class: 'dau-app' },
       h('img', { class: 'logo-dau', src: 'img/logo.webp', alt: 'Logo CLB Ngoại khoa Trưng Vương' }),
@@ -255,7 +256,8 @@ const khungNgoai = (...con) => {
     // Lối vào thông báo xử lý dữ liệu cá nhân, mở được khi chưa đăng nhập (migration 0020).
     h('a', { class: 'chan-du-lieu', href: lienKetDuLieu() },
       h('span', { class: 'hang' }, 'Dữ liệu cá nhân của bạn ›'),
-      h('small', null, 'CLB thu gì, lưu ở đâu, bạn có quyền gì · phiên bản ' + PHIEN_BAN))));
+      h('small', null, 'CLB thu gì, lưu ở đâu, bạn có quyền gì · phiên bản ' + PHIEN_BAN)),
+    h('p', { class: 'phien-ngoai' }, phienBan())));
 };
 const oLoi = (chu) => { const d = h('div', { class: 'loi-o', style: 'padding:0 16px 14px' }, chu || ''); d.hidden = !chu; return d; };
 const hoi = (chu) => h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:10px' }, chu);

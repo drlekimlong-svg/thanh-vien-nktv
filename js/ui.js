@@ -229,6 +229,14 @@ export const phan = (t) => { const o = {}; F_PHAN.formatToParts(new Date(t)).for
 const THU = { Sun: 'CN', Mon: 'T2', Tue: 'T3', Wed: 'T4', Thu: 'T5', Fri: 'T6', Sat: 'T7' };
 export const gio = (t) => t ? F_GIO.format(new Date(t)) : '';
 export const ngay = (t) => t ? F_NGAY.format(new Date(t)) : '';
+// Phiên bản đang chạy: số và ngày do tools/dong_goi_sw.py ghi vào index.html; bạn nào báo lỗi thì hỏi dòng này.
+// Ghi rõ "app" để không lẫn với "phiên bản 1.1" của thông báo dữ liệu cá nhân ngay phía trên ở giao diện đăng nhập.
+export function phienBan() {
+  const m = document.querySelector('meta[name="phien-ban"]');
+  if (!m || !m.dataset.so) return 'Phiên bản app chưa đóng gói';
+  const [y, th, d] = (m.dataset.ngay || '').split('-');
+  return `Phiên bản app V${m.dataset.so}` + (d ? ` · ${d}/${th}/${y}` : '');
+}
 const tenThu = (t) => THU[phan(t).weekday];
 const namNay = () => phan(Date.now()).year;
 /** Ngày ngắn: "22/11", thêm năm khi khác năm nay. */

@@ -1,6 +1,6 @@
 // Hồ sơ năng lực: bản đồ ba bậc Đón Nhận – Trưởng thành – Trao lại, hoạt động, chuyên cần, điểm post-test.
 import { S } from './state.js';
-import { h, dat, dong, nhom, moSheet, thu, toast, tenDep, NHA, moTaTV, namHoc, soLieu, soVN, ngay, oNhap, oChon, giaTriNgay, xacNhan } from './ui.js';
+import { h, dat, dong, nhom, moSheet, thu, toast, tenDep, NHA, moTaTV, namHoc, soLieu, soVN, ngay, oNhap, oChon, giaTriNgay, xacNhan, phienBan } from './ui.js';
 import { moMaCuaToi } from './v-homnay.js';
 import { moDuLieuCuaToi } from './v-dulieu.js';
 import { moChoDiem } from './v-viec.js';
@@ -179,6 +179,5 @@ export async function manHoSo(vung, idKhac) {
         onclick: async () => { if (await xacNhan({ tieuDe: 'Đăng xuất?', nut: 'Đăng xuất', nguy: true })) { await S.db.dangXuat(); location.hash = ''; location.reload(); } }
       }, 'Đăng xuất')) : null,
     h('p', { class: 'chu-nho giua-chu' }, 'Liêm chính và thực chất · Tài liệu nội bộ, chỉ chủ hồ sơ và quản trị xem được.'),
-    // số phiên do tools/dong_goi_sw.py ghi vào index.html; bạn nào báo lỗi thì hỏi số này để biết đang chạy bản nào
-    laToi ? h('p', { class: 'chu-nho giua-chu', style: 'margin-top:-6px' }, 'Phiên bản app ' + (document.querySelector('meta[name="phien-ban"]')?.content || 'chưa đóng gói').replace('nktv-', '')) : null);
+    laToi ? h('p', { class: 'chu-nho giua-chu', style: 'margin-top:-6px' }, phienBan()) : null);   // điện thoại không có thanh bên nên xem ở đây
 }

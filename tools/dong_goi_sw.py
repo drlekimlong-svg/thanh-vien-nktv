@@ -2,13 +2,17 @@
 """Điền danh sách tệp đệm sẵn + số phiên vào sw.js, và các dòng modulepreload vào index.html.
 
 Chạy sau MỖI lần sửa tệp của app, trước khi đẩy:  python tools/dong_goi_sw.py
+  sửa lỗi, chỉnh nhỏ: tự tăng số cuối (V1.0.0 → V1.0.1), mỗi lần commit một lần
+  thêm tính năng, công cụ mới:                    python tools/dong_goi_sw.py --tinh-nang   (V1.0.3 → V1.1.0)
+  thay đổi lớn (giao diện mới, đổi cách đăng nhập): python tools/dong_goi_sw.py --lon      (V1.4.2 → V2.0.0)
 Kiểm không ghi (thoát 1 nếu lệch):               python tools/dong_goi_sw.py --kiem
-Tự kiểm hàm dò import:                            python tools/dong_goi_sw.py --tu-kiem
+Tự kiểm hàm dò import và cách tăng số:            python tools/dong_goi_sw.py --tu-kiem
 """
 import hashlib
 import re
 import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 GOC = Path(__file__).resolve().parent.parent
@@ -78,16 +82,49 @@ def do_thi_tinh(goc_js='js/app.js'):
     return sorted(thay)
 
 
-def noi_dung_moi():
+RE_META = re.compile(r'<meta name="phien-ban" content="([^"]+)" data-so="(\d+)\.(\d+)\.(\d+)" data-ngay="([^"]+)">')
+
+
+def doc_meta(html):
+    """(PHIEN, (a, b, c), ngày) từ index.html, hoặc None."""
+    m = RE_META.search(html or '')
+    return (m.group(1), tuple(int(m.group(i)) for i in (2, 3, 4)), m.group(5)) if m else None
+
+
+def chon_so(p, head, cur, muc, hom_nay):
+    """Số phiên bản người đọc (V1.0.3) và ngày phát hành.
+    head: meta của bản đã commit (HEAD), cur: meta trong tệp đang sửa, muc: 'lon' | 'tinh-nang' | None.
+    Chỉ tăng một lần cho mỗi lần commit, nên chạy lại hay --kiem hôm khác vẫn ra cùng số, cùng ngày."""
+    if muc:
+        a, b, _ = head[1] if head else (1, 0, 0)
+        so = (a + 1, 0, 0) if muc == 'lon' else (a, b + 1, 0)
+        return so, (cur[2] if cur and cur[0] == p and cur[1] == so else hom_nay)
+    if head and head[0] == p:
+        return head[1], head[2]
+    if cur and (not head or cur[1] != head[1]):       # đã tăng trong lần sửa này: giữ số
+        return cur[1], (cur[2] if cur[0] == p else hom_nay)
+    if head:
+        return (head[1][0], head[1][1], head[1][2] + 1), hom_nay
+    return (1, 0, 0), hom_nay
+
+
+def noi_dung_moi(muc=None):
     ds = tep_can_dem()
     p = phien(ds)
     tep = ['./'] + ['./' + d for d in ds if d != 'index.html']
     khoi_sw = f"const PHIEN = '{p}';\nconst TEP = [\n" + ''.join(f"  '{t}',\n" for t in tep) + '];\n'
-    # số phiên cũng ghi vào index.html để trang Hồ sơ hiện bản đang chạy (khối tu-dong không tính vào băm)
-    pre = f'<meta name="phien-ban" content="{p}">\n' + ''.join(f'<link rel="modulepreload" href="{d}">\n' for d in do_thi_tinh())
+    try:
+        html_head = subprocess.run(['git', 'show', 'HEAD:index.html'], cwd=GOC, capture_output=True,
+                                   text=True, encoding='utf-8', check=True).stdout
+    except subprocess.CalledProcessError:
+        html_head = ''
+    so, ngay = chon_so(p, doc_meta(html_head), doc_meta(INDEX.read_text(encoding='utf-8')), muc, date.today().isoformat())
+    so = '.'.join(map(str, so))
+    # số phiên, số phiên bản và ngày phát hành ghi vào index.html để app hiện bản đang chạy (khối tu-dong không tính vào băm)
+    pre = f'<meta name="phien-ban" content="{p}" data-so="{so}" data-ngay="{ngay}">\n' + ''.join(f'<link rel="modulepreload" href="{d}">\n' for d in do_thi_tinh())
     sw = RE_KHOI_SW.sub(lambda m: m.group(1) + khoi_sw + m.group(3), SW.read_text(encoding='utf-8'))
     html = RE_KHOI_HTML.sub(lambda m: m.group(1) + pre + m.group(3), INDEX.read_text(encoding='utf-8'))
-    return p, len(tep), pre.count('modulepreload'), sw, html
+    return f'{p} V{so} ({ngay})', len(tep), pre.count('modulepreload'), sw, html
 
 
 def tu_kiem():
@@ -105,13 +142,26 @@ const dong = () => import('./dong.js');
 const url = 'https://x.y/import z from "./gia.js"';
 """
     assert dich_import(mau) == ['./state.js', './nhieu-dong.js', './chi-nap.js', '../lib/k.js', './lai-xuat.js'], dich_import(mau)
+    N = '2026-12-03'
+    assert chon_so('p1', None, None, None, N) == ((1, 0, 0), N)                                   # lần đầu
+    assert chon_so('p1', None, ('p1', (1, 0, 0), '2026-12-01'), None, N) == ((1, 0, 0), '2026-12-01')  # chạy lại trước commit đầu
+    h = ('p1', (1, 0, 0), '2026-12-01')
+    assert chon_so('p1', h, h, None, N) == ((1, 0, 0), '2026-12-01')                               # không sửa gì
+    assert chon_so('p2', h, h, None, N) == ((1, 0, 1), N)                                          # sửa nhỏ: tăng số cuối
+    assert chon_so('p3', h, ('p2', (1, 0, 1), N), None, '2026-12-04') == ((1, 0, 1), '2026-12-04')  # sửa tiếp chưa commit: giữ số
+    assert chon_so('p2', h, ('p2', (1, 0, 1), N), None, '2026-12-05') == ((1, 0, 1), N)           # --kiem hôm khác: khớp
+    assert chon_so('p2', h, ('p2', (1, 0, 1), N), 'tinh-nang', N) == ((1, 1, 0), N)               # tính năng mới
+    assert chon_so('p3', h, ('p2', (1, 1, 0), N), None, N) == ((1, 1, 0), N)                      # sửa tiếp: không mất 1.1.0
+    assert chon_so('p2', h, h, 'lon', N) == ((2, 0, 0), N)                                         # thay đổi lớn
+    assert chon_so('p1', h, ('p2', (1, 0, 1), N), None, N) == ((1, 0, 0), '2026-12-01')           # sửa rồi hoàn lại: về số cũ
     print('Tự kiểm đạt.')
 
 
 def main():
     if '--tu-kiem' in sys.argv:
         return tu_kiem()
-    p, n, np_, sw, html = noi_dung_moi()
+    muc = 'lon' if '--lon' in sys.argv else 'tinh-nang' if '--tinh-nang' in sys.argv else None
+    p, n, np_, sw, html = noi_dung_moi(muc)
     if '--kiem' in sys.argv:
         lech = [t for t, f, m in (('sw.js', SW, sw), ('index.html', INDEX, html)) if f.read_text(encoding='utf-8') != m]
         if lech:
