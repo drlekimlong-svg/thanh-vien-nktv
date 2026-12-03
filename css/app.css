@@ -576,6 +576,7 @@ img.ve-moc { object-fit: contain; }
 }
 @media (prefers-reduced-motion: reduce) { .ve-moc.dap { animation: none; } }
 .ve-trong { font-size: 0.875rem; line-height: 1.4; background: rgba(0, 0, 0, 0.35); border-radius: 12px; padding: 10px 12px; }
-/* Dải báo có bản cập nhật mới (sw-dang-ky.js): cố định, không chặn thao tác bên dưới. */
-.sw-moi { position: fixed; top: calc(var(--dem-dau) + 8px); left: 50%; transform: translateX(-50%); z-index: 80; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 32px); background: var(--be-mat); color: var(--chu); border: 1px solid var(--ke); border-radius: 999px; box-shadow: var(--bong-lon); padding: 6px 6px 6px 14px; font-size: 0.875rem; }
-.sw-moi button { font: inherit; font-weight: 600; background: var(--chinh); color: var(--chinh-chu); border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+/* Dải báo có bản cập nhật mới (sw-dang-ky.js): cố định, không chặn thao tác bên dưới.
+   width: max-content vì neo left: 50% thì khung chỉ rộng được nửa màn hình, chữ "Tải lại" bị xuống hàng trên điện thoại. */
+.sw-moi { position: fixed; top: calc(var(--dem-dau) + 8px); left: 50%; transform: translateX(-50%); z-index: 80; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 32px); background: var(--be-mat); color: var(--chu); border: 1px solid var(--ke); border-radius: 999px; box-shadow: var(--bong-lon); padding: 6px 6px 6px 14px; font-size: 0.875rem; }
+.sw-moi button { flex: none; white-space: nowrap; font: inherit; font-weight: 600; background: var(--chinh); color: var(--chinh-chu); border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
