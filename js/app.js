@@ -21,6 +21,7 @@ import { manDieuPhoi } from './v-dieuphoi.js';
 import { tuyenViec, manLichBan } from './v-viec.js';
 import { nutGiaoDien, apGiaoDienDaLuu } from './nut-giao-dien.js';
 import { apMuaLe } from './mua-le.js';
+import { khoiDongSW } from './sw-dang-ky.js';
 import { oNoi, dongLoi, baoLoi, nutGo, dangKiem } from './o-dang-nhap.js';
 import { canHoi, noiDungHoiLai, noiDungTuChoi, noiDungThongBao, oDongY, manQlDuLieu, PHIEN_BAN } from './v-dulieu.js';
 
@@ -354,6 +355,7 @@ async function vaoApp() {
 (async function () {
   const noiBo = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   S.demo = noiBo && q.has('demo');
+  khoiDongSW(noiBo);
   if (S.demo) {
     const { demo } = await import('./demo.js');
     S.db = demo(q.get('demo'));

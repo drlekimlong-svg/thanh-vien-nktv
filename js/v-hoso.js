@@ -178,5 +178,7 @@ export async function manHoSo(vung, idKhac) {
         class: 'dong', type: 'button', style: 'color:var(--vang);font-weight:500',
         onclick: async () => { if (await xacNhan({ tieuDe: 'Đăng xuất?', nut: 'Đăng xuất', nguy: true })) { await S.db.dangXuat(); location.hash = ''; location.reload(); } }
       }, 'Đăng xuất')) : null,
-    h('p', { class: 'chu-nho giua-chu' }, 'Liêm chính và thực chất · Tài liệu nội bộ, chỉ chủ hồ sơ và quản trị xem được.'));
+    h('p', { class: 'chu-nho giua-chu' }, 'Liêm chính và thực chất · Tài liệu nội bộ, chỉ chủ hồ sơ và quản trị xem được.'),
+    // số phiên do tools/dong_goi_sw.py ghi vào index.html; bạn nào báo lỗi thì hỏi số này để biết đang chạy bản nào
+    laToi ? h('p', { class: 'chu-nho giua-chu', style: 'margin-top:-6px' }, 'Phiên bản app ' + (document.querySelector('meta[name="phien-ban"]')?.content || 'chưa đóng gói').replace('nktv-', '')) : null);
 }
