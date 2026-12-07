@@ -99,7 +99,7 @@ async function manMotDot(vung, id) {
   const ql = laBtcQuanLy(id);
   const [btc, tv, buoi] = await Promise.all([
     S.db.btcCuaDot(id).catch(() => []),
-    S.toi.xem_duoc_ten ? S.db.dsThanhVien().catch(() => []) : [],
+    S.toi.xem_duoc_ten ? S.db.dsThanhVien().catch(() => []) : S.db.dsThanhVienPhanVai(id).catch(() => []),
     S.db.dsBuoiDot(id).catch(() => [])
   ]);
   // Người không được xem danh sách thành viên thì chỉ thấy số người giữ vai, không thấy tên.

@@ -270,6 +270,9 @@ export const api = {
   luuDot: (id, p) => rpc('luu_dot', { p_id: id, p }),
   btcCuaDot: (dot) => rest(`dot_ban_to_chuc?select=thanh_vien_id,vai&dot_id=eq.${dot}`),
   datBtcDot: (dot, p) => rpc('dat_btc_dot', { p_dot: dot, p }),
+  // Trưởng ban của đợt không đọc được bảng thanh_vien (RLS), nên lấy tên qua hàm riêng
+  // chỉ trả đúng các ô màn Phân vai cần (migration 0031).
+  dsThanhVienPhanVai: (dot) => rpc('ds_thanh_vien_phan_vai', { p_dot: dot }),
   dsHocVienDot: (dot) => rpc('ds_hoc_vien_dot', { p_dot: dot }),
   napDanhSachHV: (dot, ds, ghi) => rpc('nap_danh_sach_hv', { p_dot: dot, p_ds: ds, p_ghi: !!ghi }),
   capMaKichHoatHV: (dot, ids) => rpc('cap_ma_kich_hoat_hv', { p_dot: dot, p_ids: ids }),
