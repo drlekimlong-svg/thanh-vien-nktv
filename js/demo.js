@@ -365,13 +365,17 @@ export function demo(vai) {
       }
       const cu = dd.find(x => x.buoi_id === p.buoi && x.thanh_vien_id === t.id);
       const coRa = b.ra_sau_phut !== null && b.ra_sau_phut !== undefined;
-      let la_ra = false, con_phut = null;
+      let la_ra = false, con_phut = null, du_gio = null;
       if (!cu) dd.push({ buoi_id: p.buoi, thanh_vien_id: t.id, luc, cach, ra_luc: null });
-      else if (coRa && cu.ra_luc) la_ra = true;
-      else if (coRa && new Date(luc).getTime() >= new Date(cu.luc).getTime() + b.ra_sau_phut * 60e3) { cu.ra_luc = luc; la_ra = true; }
-      else if (coRa) con_phut = Math.max(1, Math.ceil((new Date(cu.luc).getTime() + b.ra_sau_phut * 60e3 - new Date(luc).getTime()) / 60e3));
+      else if (coRa) {
+        // Quét lại luôn ghi giờ ra, lấy giờ muộn nhất; chưa đủ giờ thì báo chứ không từ chối (0032).
+        cu.ra_luc = !cu.ra_luc || new Date(luc).getTime() > new Date(cu.ra_luc).getTime() ? luc : cu.ra_luc;
+        la_ra = true;
+        du_gio = new Date(cu.ra_luc).getTime() >= new Date(cu.luc).getTime() + b.ra_sau_phut * 60e3;
+        if (!du_gio) con_phut = Math.max(1, Math.ceil((new Date(cu.luc).getTime() + b.ra_sau_phut * 60e3 - new Date(cu.ra_luc).getTime()) / 60e3));
+      }
       const r = tt(b, t);
-      return { ok: true, moi: !cu, ra: la_ra, con_phut, id: t.id, ma: t.ma, ho_ten: t.ho_ten, gen: t.gen ?? null, nha: t.nha ?? null, cap: t.cap ?? null,
+      return { ok: true, moi: !cu, ra: la_ra, du_gio, con_phut, id: t.id, ma: t.ma, ho_ten: t.ho_ten, gen: t.gen ?? null, nha: t.nha ?? null, cap: t.cap ?? null,
         loai: t.loai, hoat_dong: t.hoat_dong, luc: r.luc, ra_luc: r.ra_luc, cach, tre_phut: r.tre_phut };
     },
     async datGioRa(bId, tvId, luc) {

@@ -644,9 +644,10 @@ export async function manMotBuoi(vung, id, tc) {
     const khoa = m.loai === 'dong' ? m.chu : m.khoa;
     const luc = new Date(gioChuan).toISOString();
     const tre = Math.ceil((gioChuan - new Date(b.bat_dau).getTime()) / 60000), laTre = tre > b.tre_sau_phut;
-    const baoXong = (x, tre_) => x.hoat_dong === false
-      ? hienKQ('tre', x.ho_ten, 'Đã ngừng hoạt động. Lượt này vẫn được ghi.', 'Đã điểm danh')
-      : hienKQ(tre_ ? 'tre' : 'ok', x.ho_ten, [moTaTV(x), tre_ ? `Trễ ${tre_} phút` : 'Đúng giờ'].filter(Boolean).join(' · '), tre_ ? 'Đã điểm danh, trễ' : 'Đã điểm danh');
+    // Hiện luôn giờ vào lớp, để người quét và người được quét cùng thấy lượt này ghi lúc nào.
+    const baoXong = (x, tre_, luc_) => x.hoat_dong === false
+      ? hienKQ('tre', x.ho_ten, `Vào lớp ${gio(luc_)}. Đã ngừng hoạt động, lượt này vẫn được ghi.`, 'Đã điểm danh')
+      : hienKQ(tre_ ? 'tre' : 'ok', x.ho_ten, [moTaTV(x), 'vào lớp ' + gio(luc_), tre_ ? `trễ ${tre_} phút` : 'đúng giờ'].filter(Boolean).join(' · '), tre_ ? 'Đã điểm danh, trễ' : 'Đã điểm danh');
     let hoanTac = null;
     let quetRa = false;
     if (t) {
@@ -654,12 +655,12 @@ export async function manMotBuoi(vung, id, tc) {
       if (r && (r.trang_thai === 'dung' || r.trang_thai === 'tre')) {
         // Buổi không tính giờ ra: quét lại là quét trùng. Buổi có giờ ra: để máy chủ quyết định.
         if (!coGioRa) return hienKQ('roi', r.ho_ten, `Đã điểm danh lúc ${gio(r.luc)}.`, 'Đã điểm danh rồi');
-        if (r.ra_luc) return hienKQ('roi', r.ho_ten, `Đã vào ${gio(r.luc)}, ra ${gio(r.ra_luc)}.`, 'Đã vào và ra');
+        // Đã có giờ ra rồi vẫn gửi lên: quét lại lần nữa thì máy chủ ghi giờ muộn hơn (0032).
         quetRa = true;
         hienKQ('cho', r.ho_ten, 'Đang ghi giờ ra…', null);
       } else {
         // Biết người này: báo ngay, gửi lên máy chủ phía sau; mất mạng thì lượt nằm trong hàng chờ.
-        baoXong(t, laTre ? tre : null);
+        baoXong(t, laTre ? tre : null, luc);
         hoanTac = ghiVaoBang(t, laTre, tre, luc, cach);
       }
     } else hienKQ('cho', 'Đang kiểm tra…', null, null);
@@ -674,15 +675,17 @@ export async function manMotBuoi(vung, id, tc) {
         const r = bang.find(x => x.thanh_vien_id === kq.id);
         if (r) { r.ra_luc = kq.ra_luc; r.luc = kq.luc; capNhat(); }
         else { ghiVaoBang(kq, !!kq.tre_phut, kq.tre_phut, kq.luc, kq.cach); const x = bang.find(y => y.thanh_vien_id === kq.id); if (x) { x.ra_luc = kq.ra_luc; capNhat(); } }
-        return kq.ra
-          ? hienKQ('ok', kq.ho_ten, `Vào ${gio(kq.luc)} · ra ${gio(kq.ra_luc)}`, 'Đã điểm danh ra')
-          : hienKQ('tre', kq.ho_ten, `Đã vào lúc ${gio(kq.luc)}. Quét lại sau ${kq.con_phut} phút nữa để điểm danh ra.`, 'Chưa tới giờ ra');
+        if (!kq.ra) return hienKQ('roi', kq.ho_ten, `Đã điểm danh vào lớp lúc ${gio(kq.luc)}.`, 'Đã điểm danh rồi');
+        // Giờ ra luôn được ghi. Chưa ở đủ giờ thì báo cho biết chứ không từ chối (0032).
+        return kq.du_gio === false
+          ? hienKQ('tre', kq.ho_ten, `Vào ${gio(kq.luc)} · ra ${gio(kq.ra_luc)} · còn thiếu ${kq.con_phut} phút mới đủ giờ tính hoàn thành buổi`, 'Đã ghi giờ ra, chưa đủ giờ')
+          : hienKQ('ok', kq.ho_ten, `Vào ${gio(kq.luc)} · ra ${gio(kq.ra_luc)}`, 'Đã điểm danh ra');
       }
       if (!t && kq) {
         const r = bang.find(x => x.thanh_vien_id === kq.id);
         if (r && !kq.moi) return hienKQ('roi', kq.ho_ten, `Đã điểm danh lúc ${gio(kq.luc)}.`, 'Đã điểm danh rồi');
         ghiVaoBang(kq, !!kq.tre_phut, kq.tre_phut, kq.luc, kq.cach);
-        baoXong(kq, kq.tre_phut);
+        baoXong(kq, kq.tre_phut, kq.luc);
       }
     } catch (e) {
       // Lượt quét ra không xếp vào hàng chờ: hàng chờ gửi lại như lượt vào nên dễ sai giờ.
