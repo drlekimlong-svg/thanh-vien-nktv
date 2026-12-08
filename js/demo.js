@@ -27,8 +27,9 @@ export function demo(vai) {
   const me = () => tv[dangNhap];
   const nay = Date.now(), ngay = 864e5;
   const buoi = [
-    { id: 'b1', ten: 'Sinh hoạt hằng tuần', bat_dau: new Date(nay - 7 * ngay).toISOString(), ket_thuc: null, dia_diem: 'Phòng A', noi_dung: 'Chuyên đề mẫu', nhom_truc: 'Suzaku', chu_tri: 'Nguyễn Văn A', tre_sau_phut: 10, tinh_chuyen_can: true, dong: true },
+    { id: 'b1', ten: 'Sinh hoạt hằng tuần', bat_dau: new Date(nay - 7 * ngay).toISOString(), ket_thuc: null, dia_diem: 'Phòng A', noi_dung: 'Chuyên đề mẫu', nhom_truc: 'Byakko', chu_tri: 'Nguyễn Văn A', tre_sau_phut: 10, tinh_chuyen_can: true, dong: true },
     { id: 'b2', ten: 'Sinh hoạt hằng tuần', bat_dau: new Date(nay - 20 * 60e3).toISOString(), ket_thuc: null, dia_diem: 'Phòng A', noi_dung: null, nhom_truc: 'Kirin', chu_tri: null, tre_sau_phut: 10, tinh_chuyen_can: true, dong: false },
+    { id: 'b4', ten: 'Sinh hoạt chuyên đề', bat_dau: new Date(nay - 2 * ngay).toISOString(), ket_thuc: null, dia_diem: 'Phòng A', noi_dung: null, nhom_truc: 'Byakko', chu_tri: null, tre_sau_phut: 10, tinh_chuyen_can: true, dong: true },
     { id: 'b3', ten: 'Thực hành khâu cơ bản', bat_dau: new Date(nay + 6 * ngay).toISOString(), ket_thuc: null, dia_diem: 'Phòng thực hành', noi_dung: 'Mang theo bộ dụng cụ.', nhom_truc: 'Genbu', chu_tri: null, tre_sau_phut: 10, tinh_chuyen_can: true, dong: false }
   ];
   // Buổi của đợt tập huấn nằm cùng mảng buoi, phân biệt bằng dot_id (migration 0014).
@@ -1208,7 +1209,7 @@ export function demo(vai) {
     // Khảo sát thành viên (migration 0021).
     ...khaoSatGia({ tv, me }),
     // Phân công & lịch bận (migration 0026); điểm cộng dùng chung với Lịch 24 ô.
-    ...phanCongGia({ tv, buoi, me, caiDat, hd, diemCong }),
+    ...phanCongGia({ tv, buoi, me, caiDat, hd, diemCong, tt, nguoiCuaBuoi }),
     // Lịch 24 ô tính sao (migration 0029).
     ...lich24Gia({ tv, me, diemCong })
   };

@@ -52,6 +52,7 @@ export async function suKienBuoi(b, sauKhi) {
       b.nhom_truc ? dong({ tieu: b.nhom_truc, phu: 'Nhóm trực' }) : null,
       b.chu_tri ? dong({ tieu: b.chu_tri, phu: 'Chủ trì' }) : null,
       toi && (coMat || b.dong) ? dong({ tieu: TT_DIEM_DANH[toi.trang_thai] + (toi.tre_phut ? ` ${toi.tre_phut} phút` : ''), phu: 'Điểm danh của tôi' + (toi.luc ? ' · ' + gio(toi.luc) : '') }) : null,
+      daQua ? dong({ tieu: 'Biên bản buổi này', onclick: () => { s.dong(); location.hash = '#lich/bien-ban/' + b.id; } }) : null,
       lichBuoi ? dong({ tieu: 'Xem ảnh lịch', onclick: async () => { const { moLich } = await import('./v-soanlich.js'); s.dong(); moLich(lichBuoi, sauKhi); } }) : null),
     b.noi_dung ? h('div', { class: 'nhom', style: 'padding:12px 16px' }, veNoiDung(b.noi_dung)) : null,
     toiDon ? nhom('Đơn của tôi',
@@ -85,7 +86,9 @@ export async function manLich(vung) {
       h('a', { class: 'nut phu', href: '#lich/kho' }, 'Kho lịch')),
     !S.toi.lich_moi_nha && (S.toi.lich_duoc_giao || []).length ? h('p', { class: 'chu-nho', style: 'margin:-10px 0 18px' },
       'Bạn được phân công soạn lịch cho ' + S.toi.lich_duoc_giao.map(p => 'nhà ' + p.nha + (p.den_ngay ? ' (đến hết ' + ngay(p.den_ngay) + ')' : '')).join(', ') + '.') : null,
-    nhom(null, dong({ tieu: 'Điểm nhóm', phu: 'Xếp hạng 6 nhà theo chuyên cần và test đầu giờ', truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('sao')), href: '#lich/diem-nhom' })),
+    nhom(null,
+      dong({ tieu: 'Điểm nhóm', phu: 'Xếp hạng 6 nhà theo chuyên cần và test đầu giờ', truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('sao')), href: '#lich/diem-nhom' }),
+      dong({ tieu: 'Biên bản sinh hoạt', phu: 'Nhà trực ghi sau mỗi buổi, cả CLB đọc khi đã chốt', truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('phieu')), href: '#lich/bien-ban' })),
     cc && cc.tong ? soLieu([
       { so: Math.round((cc.dung + cc.tre) / cc.tong * 100) + '%', ten: `Chuyên cần ${cc.dung + cc.tre}/${cc.tong}` },
       { so: cc.tre, ten: 'Trễ', lop: 'tre' }, { so: cc.phep, ten: 'Có phép', lop: 'phep' }, { so: cc.vang, ten: 'Vắng', lop: 'vang' }

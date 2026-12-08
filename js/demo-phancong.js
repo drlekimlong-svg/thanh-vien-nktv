@@ -4,7 +4,7 @@
 // ?demo=tv là thành viên thường (Y3), có việc "Chưa nhận" và lịch trực riêng; ?demo=jr là Junior Y1.
 import { congNgay, dauTuan, homNay, thuISO } from './phan-cong-chung.js';
 
-export function phanCongGia({ tv, buoi, me, hd, diemCong = [] }) {
+export function phanCongGia({ tv, buoi, me, hd, diemCong = [], tt, nguoiCuaBuoi }) {
   const cho = () => new Promise(r => setTimeout(r, 100));
   const loi = (m) => { throw new Error(m); };
   const hn = homNay(), t2 = dauTuan(hn), N = (k) => congNgay(t2, k), H = (k) => congNgay(hn, k);
@@ -94,6 +94,12 @@ export function phanCongGia({ tv, buoi, me, hd, diemCong = [] }) {
   const laTv = () => { const t = me(); return t && t.loai === 'thanh_vien' && t.hoat_dong; };
   // 0027: người điều phối do quản trị chọn (kể cả Ban cố vấn); quản trị luôn là điều phối.
   let dsDp = ['t4'];
+  const DS = ['Seiryu', 'Suzaku', 'Byakko', 'Genbu', 'Kirin', 'Yin-Yang Kois'];
+  const bb = {};
+  const coQuyenViet = (b) => laTv() && (laQT() || (!!b.nhom_truc && me().nha === b.nhom_truc));
+  // Điểm cộng thẳng cho nhà trong ngày buổi b1, để thấy ở biên bản và Điểm nhóm.
+  const b1 = buoi.find(x => x.id === 'b1');
+  if (b1 && !diemCong.some(d => d.id === 'dn0')) diemCong.push({ id: 'dn0', thanh_vien_id: null, diem: 2, ly_do: 'Cả nhà chuẩn bị ca tốt', viec_id: null, nha: 'Byakko', cho_boi: 't0', luc: new Date(new Date(b1.bat_dau).getTime() + 3600e3).toISOString() });
   const dp = () => laTv() && (me().vai_tro === 'quan_tri' || dsDp.includes(me().id));
   const laQT = () => me().vai_tro === 'quan_tri' || me().cap === 'Ban cố vấn';
   const nhaLuc = (t) => t.cap !== 'Ban cố vấn' && t.nha && (!t.vao_nha_tu || t.vao_nha_tu <= hn) ? t.nha : null;
@@ -332,6 +338,49 @@ export function phanCongGia({ tv, buoi, me, hd, diemCong = [] }) {
       diemCong.filter(d => d.nha && d.luc >= new Date(tu).toISOString() && d.luc <= new Date(den).toISOString())
         .forEach(d => { const r = m.get(d.nha) || { nha: d.nha, tong: 0, so_luot: 0 }; r.tong += d.diem; r.so_luot++; m.set(d.nha, r); });
       return [...m.values()];
+    },
+    // Migration 0034: điểm cộng thẳng cho nhà, biên bản sinh hoạt.
+    async choDiemNha(nha, diem, lyDo) {
+      await cho(); if (!laQT()) loi('Chỉ quản trị và Ban cố vấn cho điểm cộng');
+      if (!DS.includes(nha)) loi('Chọn nhà');
+      if (!(diem >= 0.5 && diem <= 20 && diem * 2 === Math.trunc(diem * 2))) loi('Điểm cộng từ 0,5 đến 20, bước 0,5');
+      if (!(lyDo || '').trim()) loi('Ghi lý do cho điểm');
+      const d = { id: id('d'), thanh_vien_id: null, diem, ly_do: lyDo.trim().slice(0, 300), viec_id: null, nha, cho_boi: me().id, luc: new Date().toISOString() };
+      diemCong.push(d); return d.id;
+    },
+    async dsDiemCongNha(tu, den) {
+      await cho();
+      return diemCong.filter(d => d.nha && !d.thanh_vien_id && d.luc >= new Date(tu).toISOString() && d.luc <= new Date(den).toISOString())
+        .sort((a, b) => b.luc.localeCompare(a.luc))
+        .map(d => ({ id: d.id, nha: d.nha, diem: d.diem, ly_do: d.ly_do, luc: d.luc, cho_boi_ten: laQT() ? ten(d.cho_boi) : null, xoa_duoc: laQT() }));
+    },
+    async bienBan(buoiId) {
+      await cho();
+      const b = buoi.find(x => x.id === buoiId && !x.dot_id) || loi('Không tìm thấy buổi');
+      const viet = coQuyenViet(b), r = bb[b.id] || null, si = { dung: 0, tre: 0, phep: 0, vang: 0, tong: 0 };
+      nguoiCuaBuoi(b).forEach(t => { si[tt(b, t).trang_thai]++; si.tong++; });
+      const ngB = homNayCua(b.bat_dau);
+      return { buoi: { id: b.id, ten: b.ten, bat_dau: b.bat_dau, ket_thuc: b.ket_thuc, dia_diem: b.dia_diem, nhom_truc: b.nhom_truc, chu_tri: b.chu_tri, noi_dung: b.noi_dung, dong: b.dong }, si_so: si,
+        diem_cong: diemCong.filter(d => d.nha && homNayCua(d.luc) === ngB).map(d => ({ nha: d.nha, diem: d.diem, ly_do: d.ly_do, cho_ca_nha: !d.thanh_vien_id })),
+        bien_ban: r && (r.da_chot || viet) ? Object.assign({}, r, { sua_boi_ten: ten(r.sua_boi), chot_boi_ten: ten(r.chot_boi) }) : null, viet_duoc: viet };
+    },
+    async luuBienBan(buoiId, p, chot) {
+      await cho();
+      const b = buoi.find(x => x.id === buoiId && !x.dot_id) || loi('Không tìm thấy buổi');
+      if (!coQuyenViet(b)) loi('Chỉ nhà trực và quản trị ghi biên bản');
+      if (new Date(b.bat_dau) > new Date()) loi('Buổi chưa bắt đầu nên chưa ghi biên bản');
+      const nd = (p.noi_dung || '').trim(), kl = (p.ket_luan || '').trim(), vt = (p.viec_tiep || '').trim();
+      if (chot && !nd) loi('Ghi nội dung chính trước khi chốt');
+      if (nd.length > 8000 || kl.length > 4000 || vt.length > 4000) loi('Nội dung quá dài');
+      const cu = bb[b.id] || {}, luc = new Date().toISOString();
+      bb[b.id] = { noi_dung: nd, ket_luan: kl, viec_tiep: vt, da_chot: !!(cu.da_chot || chot), sua_luc: luc, sua_boi: me().id,
+        chot_luc: cu.chot_luc || (chot ? luc : null), chot_boi: cu.chot_boi || (chot ? me().id : null) };
+    },
+    async dsBienBan(tu, den) {
+      await cho();
+      return buoi.filter(b => !b.dot_id && new Date(b.bat_dau) <= new Date() && b.bat_dau >= new Date(tu).toISOString() && b.bat_dau <= new Date(den).toISOString())
+        .sort((a, b) => b.bat_dau.localeCompare(a.bat_dau))
+        .map(b => ({ buoi_id: b.id, ten: b.ten, bat_dau: b.bat_dau, nhom_truc: b.nhom_truc, trang_thai: !bb[b.id] ? 'chua' : bb[b.id].da_chot ? 'chot' : 'nhap', viet_duoc: coQuyenViet(b) }));
     }
   };
 }

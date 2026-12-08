@@ -71,6 +71,7 @@ async function tuyen() {
       if (con[0] === 'soan') await manSoanLich(vung, con[1], con[2]);
       else if (con[0] === 'kho') await manKhoLich(vung);
       else if (con[0] === 'diem-nhom') await manDiemNhom(vung);
+      else if (con[0] === 'bien-ban') await (await import('./v-bienban.js')).manBienBan(vung, con[1]);
       else await manLich(vung);
     }
     else if (tab === 'post-test') {

@@ -228,6 +228,12 @@ export const api = {
   xoaDiemCong: (id) => rpc('xoa_diem_cong', { p_id: id }),
   diemCongCua: (tv) => rpc('diem_cong_cua', { p_tv: tv }),
   diemCongNha: (tu, den) => rpc('diem_cong_nha', { p_tu: tu, p_den: den }),
+  // Migration 0034: điểm cộng thẳng cho nhà; biên bản sinh hoạt do nhà trực ghi.
+  choDiemNha: (nha, diem, lyDo) => rpc('cho_diem_nha', { p_nha: nha, p_diem: diem, p_ly_do: lyDo }),
+  dsDiemCongNha: (tu, den) => rpc('ds_diem_cong_nha', { p_tu: tu, p_den: den }),
+  bienBan: (buoi) => rpc('bien_ban', { p_buoi: buoi }),
+  luuBienBan: (buoi, p, chot) => rpc('luu_bien_ban', { p_buoi: buoi, p, p_chot: !!chot }),
+  dsBienBan: (tu, den) => rpc('ds_bien_ban', { p_tu: tu, p_den: den }),
   // Lịch ô tính sao (migration 0029; nhiều đợt từ 0030). dot undefined thì JSON bỏ khóa và máy chủ lấy đợt đang chạy.
   lich24CuaToi: (dot) => rpc('lich_24_cua_toi', { p_dot: dotRpc(dot) }),
   moO24: (o, dot) => rpc('mo_o_24', { p_o: o, p_dot: dotRpc(dot) }),

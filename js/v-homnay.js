@@ -118,15 +118,18 @@ function loiChao(toi, pha) {
 export async function manHomNay(vung) {
   const nam = namHoc();
   const pha = giaiDoan(), ngayMua = ngayLe();
-  const [buoi, tb, doc, bai, khaoSat, the24, donToi, viecToi] = await Promise.all([
+  const [buoi, tb, doc, bai, khaoSat, the24, donToi, viecToi, bienBan] = await Promise.all([
     S.db.dsBuoi(new Date(Date.now() - 6 * 3600e3).toISOString()),
     S.db.dsThongBao(), S.db.daDoc(S.toi.id), S.db.baiCuaToi().catch(() => []), khoiKhaoSat(),
     // Lịch 24 ô tới Giáng sinh và Lịch Tết 10 ô: chỉ nạp trong mùa Giáng sinh, Tết; lich-24-o.js tự quyết hiện hay không.
     pha === 'giang-sinh' || pha === 'tet' ? import('./lich-24-o.js').then(m => m.theLich24O(ngayMua)).catch(() => null) : null,
     S.db.donCuaToi(S.toi.id).catch(() => []),
     // Việc của bạn và lời nhắc khai khối (migration 0026); lỗi máy chủ thì bỏ qua để Hôm nay vẫn mở được.
-    khoiViecCuaToi().catch(() => null)
+    khoiViecCuaToi().catch(() => null),
+    // Nhắc nhà trực chốt biên bản (migration 0034); lỗi thì bỏ qua.
+    S.toi.loai === 'hoc_vien' || !S.toi.nha ? null : S.db.dsBienBan(new Date(Date.now() - 4 * 864e5).toISOString(), new Date().toISOString()).catch(() => null)
   ]);
+  const canBB = (bienBan || []).filter(r => r.viet_duoc && r.trang_thai !== 'chot' && r.nhom_truc === S.toi.nha)[0];
   const toi = buoi[0];
   const daDoc = new Set(doc);
   // Test đầu giờ hiện từ 12 giờ trước buổi, kể cả khi chưa điểm danh, để thành viên biết có bài.
@@ -211,6 +214,7 @@ export async function manHomNay(vung) {
     // Khảo sát đang mở chưa gửi (migration 0021); quản trị, Ban cố vấn thấy thêm dòng kết quả.
     khaoSat,
     viecToi,
+    canBB ? nhom(null, dong({ tieu: `Nhà bạn trực buổi ${canBB.ten} (${ngay(canBB.bat_dau)}): chưa chốt biên bản`, truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('phieu')), href: '#lich/bien-ban/' + canBB.buoi_id })) : null,
     // Lịch tuần khả thi chuyển vào tab Công cụ (anh Long 24/11/2026).
     tuyenQuanMo ? nhom(null, dong({ truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('phieu')), tieu: 'Tuyển quân đang mở', phu: 'Phiếu đánh giá thí sinh', href: '#tuyen-quan' })) : null,
     // Junior được xếp nhà tại tiệc Tất niên, trước Tết Nguyên đán (anh Long đính chính 25/11/2026; trước đó ghi "chọn nhà sau Tết").
