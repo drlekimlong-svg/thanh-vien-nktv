@@ -25,6 +25,9 @@ const nhomMuaLe = () => {
 
 const dsCongCu = () => [
   S.toi.la_quan_tri ? dong({ truoc: icon('xuc_xac'), tieu: 'Gọi ngẫu nhiên', phu: 'Một Junior, một Senior hoặc một nhà trong số người đang có mặt', href: '#quan-ly/goi' }) : null,
+  // Máy chủ buổi sinh hoạt (anh Long 10/12/2026). Thư mục Drive để riêng tư nên link nằm trong kho công khai được.
+  S.toi.la_quan_tri ? dong({ truoc: icon('mo_ngoai'), tieu: 'Máy chủ app sinh hoạt, Đấu trường', phu: 'Mở trên laptop để chạy buổi sinh hoạt', href: 'https://drlekimlong-svg.github.io/san-sinh-hoat-nktv/may-chu/', target: '_blank' }) : null,
+  S.toi.la_quan_tri ? dong({ truoc: icon('don'), tieu: 'Tải file máy chủ', phu: 'Google Drive của CLB: bản đang dùng và hướng dẫn', href: 'https://drive.google.com/drive/folders/1vIv_ZtuojLxENXlIeVNQBQQ05QtsiTS1', target: '_blank' }) : null,
   // Lịch ô (migration 0029, nhiều đợt 0030): bảng sao và chốt điểm, hiện theo đợt (Giáng sinh, Tết) kể cả khi tắt trang trí.
   S.toi.la_quan_tri && dotLich(ngayLe()) ? (dotLich(ngayLe()).startsWith('tet-')
     ? dong({ truoc: icon('sao'), tieu: 'Lịch Tết · bảng mai', phu: 'Mai theo nhà, theo thành viên; chốt điểm sau Mùng 3', href: '#quan-ly/sao-24' })
