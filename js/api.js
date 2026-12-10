@@ -70,7 +70,10 @@ const xoa = (bang, id) => rest(`${bang}?id=eq.${id}`, { method: 'DELETE' });
 
 // Ảnh nhận diện của đợt (migration 0023): máy chủ lưu đường dẫn trong kho "anh-dot", trình duyệt dùng địa chỉ đầy đủ.
 const KHO_ANH = `${C.supabaseUrl}/storage/v1/object/public/anh-dot/`;
-const anhDay = (nd) => nd && Object.fromEntries(Object.entries(nd).map(([k, v]) => [k, k === 'mau' ? v : KHO_ANH + v]));
+/** Ô ảnh lưu đường dẫn trong kho anh-dot, nhưng chấp nhận cả địa chỉ đầy đủ: ảnh dựng sẵn và
+    đẩy kèm mã nguồn (img/dot/…) dùng thẳng địa chỉ, khỏi phải tải lên kho. */
+const anhDayMot = (v) => (!v || /^https?:\/\//.test(v) ? v : KHO_ANH + v);
+const anhDay = (nd) => nd && Object.fromEntries(Object.entries(nd).map(([k, v]) => [k, k === 'mau' ? v : anhDayMot(v)]));
 
 export const emailTu = (ma) => `${ma.toLowerCase()}@${C.mienTaiKhoan}`;
 /** Chuẩn hóa mã đăng nhập. Gõ sẵn tiền tố thì theo tiền tố; không thì theo cửa đã chọn.
@@ -287,8 +290,22 @@ export const api = {
   /* Trong đợt (migration 0014): buổi của đợt, đăng ký chỗ, giờ ra, tài liệu, checklist,
      câu hỏi trong giờ, thông báo theo đợt. Bảng dang_ky_buoi, dot_tai_lieu, dot_checklist,
      cau_hoi_buoi không mở cho trình duyệt nên tất cả đi qua hàm. */
-  dsBuoiDot: (dot) => rpc('ds_buoi_dot', { p_dot: dot }),
-  luuBuoiDot: (id, p) => rpc('luu_buoi_dot', { p_id: id, p }),
+  // Con dấu riêng của buổi lưu dạng đường dẫn, đổi sang địa chỉ đầy đủ khi đọc (migration 0036).
+  dsBuoiDot: async (dot) => (await rpc('ds_buoi_dot', { p_dot: dot }))
+    .map(b => (b.moc ? Object.assign(b, { moc: anhDayMot(b.moc) }) : b)),
+  luuBuoiDot: (id, p) => rpc('luu_buoi_dot', { p_id: id, p: 'moc' in p
+    ? Object.assign({}, p, { moc: p.moc && p.moc.startsWith(KHO_ANH) ? p.moc.slice(KHO_ANH.length) : p.moc || '' })
+    : p }),
+  /** Tải con dấu riêng của một buổi lên kho ảnh, trả đường dẫn để lưu vào buoi.moc (migration 0036).
+      Để ở thư mục con <dot>/buoi/ vì luuNhanDienDot dọn mọi tệp nằm thẳng trong <dot>/. */
+  taiMocBuoi: async (dot, buoi, data) => {
+    const blob = await (await fetch(data)).blob();
+    const ten = `${dot}/buoi/${buoi || 'moi'}-${Date.now().toString(36)}.${{ 'image/webp': 'webp', 'image/png': 'png' }[blob.type] || 'jpg'}`;
+    await goiFetch(`${C.supabaseUrl}/storage/v1/object/anh-dot/${ten}`, {
+      method: 'POST', body: blob, headers: await dauDe({ 'Content-Type': blob.type, 'cache-control': 'max-age=31536000' })
+    });
+    return ten;
+  },
   xoaBuoiDot: (id) => rpc('xoa_buoi_dot', { p_id: id }),
   chonBuoi: (buoi) => rpc('chon_buoi', { p_buoi: buoi }),
   boChonBuoi: (buoi) => rpc('bo_chon_buoi', { p_buoi: buoi }),

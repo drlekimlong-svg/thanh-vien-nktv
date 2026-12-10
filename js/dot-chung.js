@@ -101,7 +101,9 @@ export function oTrenVe(buoi) {
     const da = g.buoi.filter(b => b.toi_vao).sort((a, b) => new Date(a.toi_vao) - new Date(b.toi_vao))[0];
     // Tên phần (Lý thuyết, Thực hành…) chỉ hai âm tiết: nối bằng dấu cách không ngắt để không xuống hàng giữa từ ghép.
     const nhan = g.phan && g.phan !== 'khac' ? PHAN[g.phan].replace(/ /g, ' ') : g.ten;
-    return { khoa: g.khoa, so: i + 1, nhan, da: da ? da.toi_vao : null, buoi_id: da ? da.id : null };
+    // moc: con dấu riêng của đúng buổi học viên đã dự (migration 0036). Ô trên vé gộp các buổi
+    // cùng nhóm ca, nên phải lấy theo buổi đã điểm danh chứ không lấy buổi đầu nhóm.
+    return { khoa: g.khoa, so: i + 1, nhan, da: da ? da.toi_vao : null, buoi_id: da ? da.id : null, moc: da ? da.moc : null };
   });
 }
 
@@ -152,8 +154,9 @@ export function veDiemDanh(d, buoi, nguoi, { xemThu = false } = {}) {
         dong('Họ tên', nguoi.ho_ten), dong('Lớp', nguoi.lop), dong('MSSV', nguoi.mssv), dong('Mã học viên', nguoi.ma)),
       o.length ? h('div', { class: 've-o-hang' }, o.map(x => {
         const dap = x.da && !xemThu && mocMoi(x.buoi_id);
+        const anhMoc = x.moc || nd.moc;   // con dấu riêng của buổi thắng con dấu chung của đợt
         const moc = !x.da ? null
-          : nd.moc ? h('img', { class: 've-moc' + (dap ? ' dap' : ''), src: nd.moc, alt: '' })
+          : anhMoc ? h('img', { class: 've-moc' + (dap ? ' dap' : ''), src: anhMoc, alt: '' })
           : h('div', { class: 've-moc' + (dap ? ' dap' : '') }, mocMacDinh(x.da));
         if (moc) moc.style.setProperty('--xoay', (((x.so * 37) % 25) - 12) + 'deg');
         return h('div', { class: 've-o' + (x.da ? ' da' : '') },

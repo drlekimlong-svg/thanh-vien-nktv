@@ -812,7 +812,8 @@ const goiBuoi = (dot, b, ghiDe) => Object.assign({
   dot_id: dot, ten: b.ten, bat_dau: b.bat_dau, ket_thuc: b.ket_thuc, dia_diem: b.dia_diem,
   noi_dung: b.noi_dung, phan: b.phan, nhom_chon: b.nhom_chon, can_dang_ky: b.can_dang_ky,
   suc_chua: b.suc_chua, mo_dang_ky_tu: b.mo_dang_ky_tu, han_dang_ky: b.han_dang_ky,
-  tre_sau_phut: b.tre_sau_phut, ra_sau_phut: b.ra_sau_phut, tinh_chuyen_can: b.tinh_chuyen_can, dong: b.dong
+  tre_sau_phut: b.tre_sau_phut, ra_sau_phut: b.ra_sau_phut, tinh_chuyen_can: b.tinh_chuyen_can,
+  moc: b.moc, dong: b.dong
 }, ghiDe || {});
 
 const coGioRa = (b) => b.ra_sau_phut !== null && b.ra_sau_phut !== undefined;
@@ -834,11 +835,32 @@ const moTaBuoi = (b) => [b.phan ? PHAN[b.phan] : null, b.dia_diem,
   b.dong ? 'Đã đóng' : null].filter(Boolean).join(' · ');
 
 function suaBuoiDot(dot, b, sauKhi, goiY) {
+  // Con dấu riêng của buổi (migration 0036): '' là chưa có, data: là ảnh vừa chọn chưa tải lên,
+  // còn lại là địa chỉ ảnh đã nằm trên kho. Mỗi buổi một ngày nên không dùng chung dấu của đợt được.
+  let mocChon = (b && b.moc) || '';
+  const khungMoc = h('div', { class: 'o-anh-dot vuong', style: 'aspect-ratio:1 / 1' });
+  const nutMoc = h('div', { class: 'hang-nut-chu' });
+  const chonMoc = h('input', {
+    type: 'file', accept: 'image/*', hidden: true, onchange: async (e) => {
+      const t = e.target.files[0]; e.target.value = ''; if (!t) return;
+      const kq = await thu(() => nenAnhDot(t, ANH_DOT.moc));
+      if (kq) { mocChon = kq.url; veMoc(); }
+    }
+  });
+  const veMoc = () => {
+    dat(khungMoc, mocChon ? h('img', { src: mocChon, alt: 'Con dấu của buổi' }) : h('span', null, '600 × 600'));
+    dat(nutMoc,
+      h('button', { class: 'nut-chu', type: 'button', onclick: () => chonMoc.click() }, mocChon ? 'Đổi con dấu' : 'Chọn con dấu'),
+      mocChon ? h('button', { class: 'nut-chu', type: 'button', style: 'color:var(--vang)', onclick: () => { mocChon = ''; veMoc(); } }, 'Bỏ con dấu') : null);
+  };
+  veMoc();
   const canDK = h('div');
   const veDK = (bat) => dat(canDK, bat ? h('div', { class: 'nhom' },
     oNhap('Sức chứa (để trống là không giới hạn)', { name: 'sc', type: 'number', min: 1, inputmode: 'numeric', value: b && b.suc_chua ? b.suc_chua : '' }),
-    goiY ? h('p', { class: 'chu-nho', style: 'margin:-8px 0 14px' },
+    goiY ? h('p', { class: 'chu-nho', style: 'margin:-8px 0 6px' },
       `Gợi ý ${goiY.so} chỗ: ${goiY.n} học viên chia ${goiY.soCa} buổi thực hành, cộng 5 chỗ dự trù. Sửa lại theo số tập huấn viên huy động được cho buổi này.`) : null,
+    goiY ? h('div', { class: 'hang-nut-chu', style: 'margin:0 0 12px' },
+      h('button', { class: 'nut-chu', type: 'button', onclick: () => { f.elements.sc.value = goiY.so; } }, `Dùng ${goiY.so} chỗ`)) : null,
     oNhap('Nhóm ca (các ca cùng nhóm thì chỉ chọn một)', { name: 'nc', value: b ? b.nhom_chon || '' : '', placeholder: 'Thực hành tuần 1' }),
     oNhap('Mở đăng ký từ ngày', { name: 'mdn', type: 'date', value: b && b.mo_dang_ky_tu ? giaTriNgay(b.mo_dang_ky_tu) : '' }),
     oNhap('Giờ mở đăng ký', { name: 'mdg', type: 'time', value: b && b.mo_dang_ky_tu ? giaTriGio(b.mo_dang_ky_tu) : '' }),
@@ -851,7 +873,14 @@ function suaBuoiDot(dot, b, sauKhi, goiY) {
       const x = f.elements;
       if (!x.ten.value.trim() || !x.ngay.value || !x.gio.value) return toast('Cần có tên, ngày và giờ bắt đầu.', true);
       const bat = x.dk.checked;
+      // Ảnh vừa chọn còn là data URL thì tải lên kho trước, chỉ lưu đường dẫn vào buoi.moc.
+      let moc = mocChon;
+      if (moc.startsWith('data:')) {
+        moc = await thu(() => S.db.taiMocBuoi(dot, b ? b.id : null, moc));
+        if (!moc) return;
+      }
       const o = goiBuoi(dot, b || {}, {
+        moc,
         ten: x.ten.value.trim(),
         bat_dau: tuNhap(x.ngay.value, x.gio.value),
         ket_thuc: x.ket.value ? tuNhap(x.ngay.value, x.ket.value) : '',
@@ -884,6 +913,10 @@ function suaBuoiDot(dot, b, sauKhi, goiY) {
       oBat('Tính vào chuyên cần của đợt', { name: 'cc', checked: b ? b.tinh_chuyen_can : true }),
       oBat('Học viên phải đăng ký chỗ', { name: 'dk', checked: b ? b.can_dang_ky : false, onchange: (e) => veDK(e.target.checked) })),
     canDK,
+    h('div', { class: 'nhom o-anh-nhom' },
+      h('div', { class: 'o-anh-tieu' }, h('b', null, 'Con dấu của buổi'), h('span', null, '600 × 600 px')),
+      h('p', { class: 'chu-nho' }, 'Đóng vào ô của buổi này trên vé điểm danh, nên in đúng ngày buổi này. Ảnh phải có nền trong suốt, nếu không học viên thấy một ô vuông trắng. Để trống thì buổi dùng con dấu chung của đợt.'),
+      khungMoc, chonMoc, nutMoc),
     h('p', { class: 'chu-nho', style: 'margin-bottom:14px' }, 'Buổi phải đăng ký thì danh sách điểm danh chỉ gồm người đã đăng ký. Buổi không đăng ký thì cả đợt đều có tên.'),
     h('button', { class: 'nut day', type: 'submit' }, b ? 'Lưu' : 'Thêm buổi'),
     b ? h('button', {

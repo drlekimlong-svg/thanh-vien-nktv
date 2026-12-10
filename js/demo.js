@@ -327,6 +327,8 @@ export function demo(vai) {
     async datNguoiDiemDanh(b, ids) { for (let i = giao.length - 1; i >= 0; i--) if (giao[i].buoi_id === b) giao.splice(i, 1); ids.forEach(x => giao.push({ buoi_id: b, thanh_vien_id: x })); },
     async dsThanhVien() { await gioi(); return tv.map(t => Object.assign({}, t)); },
     async dsThanhVienPhanVai() { await gioi(); return tv.map(t => Object.assign({}, t)); },
+    // Bản chạy thử không có kho ảnh: giữ nguyên data URL để xem thử ngay trên máy.
+    async taiMocBuoi(dot, b, data) { await gioi(); return data; },
     async themThanhVien(o) { const t = Object.assign({ id: uid(), khoa_qr: uid().padEnd(16, '0').slice(0, 16) }, o); tv.push(t); return t; },
     async suaThanhVien(id, o) {
       const t = tv.find(x => x.id === id);
@@ -721,7 +723,9 @@ export function demo(vai) {
         noi_dung: v(p.noi_dung), phan: v(p.phan), nhom_chon: v(p.nhom_chon), can_dang_ky: !!p.can_dang_ky,
         suc_chua: v(p.suc_chua), mo_dang_ky_tu: v(p.mo_dang_ky_tu), han_dang_ky: v(p.han_dang_ky),
         tre_sau_phut: p.tre_sau_phut ?? 10, ra_sau_phut: v(p.ra_sau_phut),
-        tinh_chuyen_can: p.tinh_chuyen_can !== false, dong: !!p.dong, nhom_truc: null, chu_tri: null
+        tinh_chuyen_can: p.tinh_chuyen_can !== false, dong: !!p.dong, nhom_truc: null, chu_tri: null,
+        // Chỉ đổi con dấu khi lời gọi có gửi khóa 'moc', giống luu_buoi_dot thật (0036).
+        moc: 'moc' in p ? v(p.moc) : (buoi.find(b => b.id === id) || {}).moc ?? null
       };
       if (id) { Object.assign(buoi.find(b => b.id === id), o); return id; }
       const moi = Object.assign({ id: uid() }, o);
