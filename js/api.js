@@ -111,6 +111,7 @@ export const api = {
   toi: async () => { const t = await rpc('toi_la_ai'); if (t && t.dot) t.dot.forEach(d => { d.nhan_dien = anhDay(d.nhan_dien); }); return t; },
   caiDat: async () => { const r = await rest('cai_dat?select=khoa,gia_tri'); const o = {}; r.forEach(x => { o[x.khoa] = x.gia_tri; }); return o; },
   datCaiDat: (khoa, gia_tri) => rest('cai_dat', { method: 'POST', body: JSON.stringify({ khoa, gia_tri }), headers: { Prefer: 'resolution=merge-duplicates' } }),
+  phongSanSinhHoat: () => rpc('phong_san_sinh_hoat'),
 
   // loai=eq.thanh_vien để các màn quản lý CLB không lẫn học viên các đợt tập huấn (migration 0013).
   khoiThanhVien: () => rest('thanh_vien?select=ma,nam_y1,khoi_rieng&loai=eq.thanh_vien&or=(nam_y1.not.is.null,khoi_rieng.not.is.null)'),

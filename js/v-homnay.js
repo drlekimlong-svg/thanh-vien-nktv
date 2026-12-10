@@ -13,6 +13,8 @@ import { giaiDoan, ngayLe, boCauLe, chuDen, chuTet, dongDemNguoc, dayDen, lopTuy
 const C = window.NKTV_CONFIG;
 export const linkThe = (khoa) => (S.demo ? location.origin + location.pathname + '?demo=tv&' : C.appUrl + '?') + 'the=' + khoa;
 const KHOA_MA_DONG = 'nktv-ma-dong-v1';
+// Sân sinh hoạt online (kho san-sinh-hoat-nktv): App sinh hoạt và Đấu trường chạy trên laptop Ban cố vấn.
+const SAN = 'https://drlekimlong-svg.github.io/san-sinh-hoat-nktv/';
 const F_GIAY = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
 /** Mã điểm danh động: đổi sau mỗi 20 giây, kèm đồng hồ chạy từng giây để người quét thấy đây là app đang mở, không phải ảnh chụp. */
@@ -118,7 +120,7 @@ function loiChao(toi, pha) {
 export async function manHomNay(vung) {
   const nam = namHoc();
   const pha = giaiDoan(), ngayMua = ngayLe();
-  const [buoi, tb, doc, bai, khaoSat, the24, donToi, viecToi, bienBan] = await Promise.all([
+  const [buoi, tb, doc, bai, khaoSat, the24, donToi, viecToi, bienBan, san] = await Promise.all([
     S.db.dsBuoi(new Date(Date.now() - 6 * 3600e3).toISOString()),
     S.db.dsThongBao(), S.db.daDoc(S.toi.id), S.db.baiCuaToi().catch(() => []), khoiKhaoSat(),
     // Lịch 24 ô tới Giáng sinh và Lịch Tết 10 ô: chỉ nạp trong mùa Giáng sinh, Tết; lich-24-o.js tự quyết hiện hay không.
@@ -127,7 +129,9 @@ export async function manHomNay(vung) {
     // Việc của bạn và lời nhắc khai khối (migration 0026); lỗi máy chủ thì bỏ qua để Hôm nay vẫn mở được.
     khoiViecCuaToi().catch(() => null),
     // Nhắc nhà trực chốt biên bản (migration 0034); lỗi thì bỏ qua.
-    S.toi.loai === 'hoc_vien' || !S.toi.nha ? null : S.db.dsBienBan(new Date(Date.now() - 4 * 864e5).toISOString(), new Date().toISOString()).catch(() => null)
+    S.toi.loai === 'hoc_vien' || !S.toi.nha ? null : S.db.dsBienBan(new Date(Date.now() - 4 * 864e5).toISOString(), new Date().toISOString()).catch(() => null),
+    // Mã phòng App sinh hoạt, Đấu trường (migration 0035); lỗi hoặc chưa có phòng thì không hiện hai nút.
+    S.db.phongSanSinhHoat().catch(() => null)
   ]);
   const canBB = (bienBan || []).filter(r => r.viet_duoc && r.trang_thai !== 'chot' && r.nhom_truc === S.toi.nha)[0];
   const toi = buoi[0];
@@ -210,6 +214,12 @@ export async function manHomNay(vung) {
       oNhanh('Làm bài', 'test', '#post-test', baiMo.length || null),
       // Junior chưa có nhà không gửi bài nhóm (anh Long 23/11/2026): ô thứ tư là Hồ sơ.
       chuaNha ? oNhanh('Hồ sơ', 'ho_so', '#ho-so') : oNhanh('Gửi bài', 'gui', '#gui-bai')),
+    // Hai nút vào App sinh hoạt, Đấu trường (anh Long 10/12/2026), mở thẻ mới như trang Gửi bài.
+    // Bản chạy thử không gắn ?p=: cau_noi.js của sân sẽ lưu mã giả đè lên mã phòng thật trên trình duyệt này.
+    san && (san.sh || san.dt) ? h('div', { class: 'luoi-nhanh luoi-san' }, [
+      ['App sinh hoạt', 'nguoi', 'sinh-hoat', san.sh], ['Đấu trường', 'khien', 'dau-truong', san.dt]
+    ].filter(x => x[3]).map(([ten, icon, thuMuc, p]) => h('a', { class: 'o-nhanh', href: `${SAN}${thuMuc}/index.html` + (S.demo ? '' : `?p=${encodeURIComponent(p)}`), target: '_blank', rel: 'noopener' },
+      h('span', { class: 'bieu-tuong' }, bieuTuong(icon)), h('span', null, ten), h('span', { class: 'mo-ngoai' }, bieuTuong('mo_ngoai'))))) : null,
     the24,
     // Khảo sát đang mở chưa gửi (migration 0021); quản trị, Ban cố vấn thấy thêm dòng kết quả.
     khaoSat,

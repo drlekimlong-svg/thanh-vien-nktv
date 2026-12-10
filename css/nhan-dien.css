@@ -527,3 +527,13 @@ html.u219-dang::view-transition-old(root), html.u219-dang::view-transition-new(r
 @media (min-width: 560px) { .goi-nut { grid-template-columns: 1fr 1fr 1fr; } }
 :root[data-theme="dark"] .goi-the img { background: color-mix(in srgb, var(--nha-goc) 30%, var(--be-mat-2)); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .goi-the img { background: color-mix(in srgb, var(--nha-goc) 30%, var(--be-mat-2)); } }
+
+/* Hai nút App sinh hoạt, Đấu trường ở Hôm nay (10/12/2026): hàng ô ngang hai cột ngay dưới bốn ô nhanh, cách 8px như khe lưới. */
+.luoi-san { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: -16px; }
+.luoi-san .o-nhanh { flex-direction: row; gap: 10px; padding: 10px 12px; font-size: 0.875rem; text-align: left; }
+.luoi-san .o-nhanh .bieu-tuong { width: 36px; height: 36px; border-radius: 11px; }
+.luoi-san .mo-ngoai { display: flex; margin-left: auto; color: var(--chu-2); flex: none; }
+.luoi-san .mo-ngoai svg { width: 16px; height: 16px; }
+/* Ô Đấu trường cần ~175px mới đủ mũi tên: dưới 389px bỏ mũi tên, dưới 341px thu nhỏ thêm để không tràn ngang ở 320px. */
+@media (max-width: 388px) { .luoi-san .mo-ngoai { display: none; } }
+@media (max-width: 340px) { .luoi-san .o-nhanh { padding: 10px; gap: 8px; } .luoi-san .o-nhanh .bieu-tuong { width: 32px; height: 32px; } }

@@ -313,6 +313,8 @@ export function demo(vai) {
     },
     async caiDat() { return Object.assign({}, caiDat); },
     async datCaiDat(k, v) { caiDat[k] = v; },
+    // Mã phòng giả chỉ để hiện hai nút; v-homnay.js không gắn mã này vào liên kết. Học viên nhận null như máy chủ.
+    async phongSanSinhHoat() { return hvDangNhap ? null : { sh: 'shdemo0000', dt: 'dtdemo0000' }; },
     async maDongCuaToi() { await gioi(); const t = hvDangNhap ? hv.find(x => x.id === hvDangNhap) : me(); return { ma: t.ma, bi_mat: 'demo-' + t.id, bay_gio: new Date().toISOString() }; },
     async dsPhanCongLich() { return phanCong.map(p => Object.assign({}, p)); },
     async datPhanCongLich(nha, ids, den) {
