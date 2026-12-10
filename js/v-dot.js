@@ -816,16 +816,29 @@ const goiBuoi = (dot, b, ghiDe) => Object.assign({
 }, ghiDe || {});
 
 const coGioRa = (b) => b.ra_sau_phut !== null && b.ra_sau_phut !== undefined;
+
+/** Gợi ý sức chứa một ca: chia đều học viên của đợt cho số buổi thực hành, cộng 5 chỗ dự trù.
+    Chỉ là gợi ý — số thật còn phụ thuộc số tập huấn viên huy động được, nên Ban tổ chức tự sửa.
+    Chưa nạp danh sách học viên thì không gợi ý, vì chia cho 0 người ra con số vô nghĩa. */
+const goiYSucChua = (d, ds, b) => {
+  const n = d && d.so_hoc_vien;
+  if (!n) return null;
+  // Thêm buổi mới thì nó chưa nằm trong ds, tính thêm một buổi cho khỏi chia thiếu.
+  const soCa = Math.max(1, ds.filter(x => x.phan === 'thuc_hanh').length + (b ? 0 : 1));
+  return { so: Math.ceil(n / soCa) + 5, n, soCa };
+};
 const moTaBuoi = (b) => [b.phan ? PHAN[b.phan] : null, b.dia_diem,
   b.can_dang_ky ? `${b.so_dang_ky}${b.suc_chua ? '/' + b.suc_chua : ''} đã đăng ký` : null,
   b.so_diem_danh ? `${b.so_diem_danh} đã điểm danh` : null,
   coGioRa(b) ? 'Có giờ ra' : null,
   b.dong ? 'Đã đóng' : null].filter(Boolean).join(' · ');
 
-function suaBuoiDot(dot, b, sauKhi) {
+function suaBuoiDot(dot, b, sauKhi, goiY) {
   const canDK = h('div');
   const veDK = (bat) => dat(canDK, bat ? h('div', { class: 'nhom' },
     oNhap('Sức chứa (để trống là không giới hạn)', { name: 'sc', type: 'number', min: 1, inputmode: 'numeric', value: b && b.suc_chua ? b.suc_chua : '' }),
+    goiY ? h('p', { class: 'chu-nho', style: 'margin:-8px 0 14px' },
+      `Gợi ý ${goiY.so} chỗ: ${goiY.n} học viên chia ${goiY.soCa} buổi thực hành, cộng 5 chỗ dự trù. Sửa lại theo số tập huấn viên huy động được cho buổi này.`) : null,
     oNhap('Nhóm ca (các ca cùng nhóm thì chỉ chọn một)', { name: 'nc', value: b ? b.nhom_chon || '' : '', placeholder: 'Thực hành tuần 1' }),
     oNhap('Mở đăng ký từ ngày', { name: 'mdn', type: 'date', value: b && b.mo_dang_ky_tu ? giaTriNgay(b.mo_dang_ky_tu) : '' }),
     oNhap('Giờ mở đăng ký', { name: 'mdg', type: 'time', value: b && b.mo_dang_ky_tu ? giaTriGio(b.mo_dang_ky_tu) : '' }),
@@ -930,7 +943,7 @@ async function manDsBuoiDot(vung, dot) {
   const sap = ds.filter(b => new Date(b.bat_dau).getTime() >= nay - 12 * 3600e3);
   const qua = ds.filter(b => new Date(b.bat_dau).getTime() < nay - 12 * 3600e3).reverse();
   dat(vung,
-    thanh('Buổi của đợt', '#tap-huan/' + dot, d.ma, ql ? h('button', { class: 'nut-lui', type: 'button', onclick: () => suaBuoiDot(dot, null, lai) }, 'Thêm') : null),
+    thanh('Buổi của đợt', '#tap-huan/' + dot, d.ma, ql ? h('button', { class: 'nut-lui', type: 'button', onclick: () => suaBuoiDot(dot, null, lai, goiYSucChua(d, ds, null)) }, 'Thêm') : null),
     h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:16px' }, d.ten),
     sap.length ? nhom('Sắp tới', sap.map(hang)) : rong(ql ? 'Chưa có buổi nào sắp tới. Bấm Thêm để tạo buổi.' : 'Chưa có buổi nào sắp tới.'),
     qua.length ? nhom('Đã qua', qua.map(hang)) : null,
@@ -953,7 +966,7 @@ async function manBuoiDot(vung, dot, buoiId) {
   await manMotBuoi(vung, buoiId, {
     b, quanLy: laBtcQuanLy(dot), diemDanhDuoc: laDiemDanh(dot),
     lui: `#tap-huan/${dot}/buoi`, luiNhan: 'Buổi', lai,
-    sua: () => suaBuoiDot(dot, b, lai),
+    sua: () => suaBuoiDot(dot, b, lai, goiYSucChua(d, ds, b)),
     dongBuoi: (moi) => S.db.luuBuoiDot(buoiId, goiBuoi(dot, b, { dong: moi }))
   });
   vung.append(
