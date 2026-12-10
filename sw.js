@@ -1,16 +1,18 @@
 // Service worker: đệm sẵn mã app để mở lại tức thì, mỗi lần đẩy bản mới thì đổi PHIEN.
 // Đừng sửa tay khối tu-dong: chạy `python tools/dong_goi_sw.py` sau mỗi lần sửa tệp của app.
 // <tu-dong> số phiên và danh sách tệp, do tools/dong_goi_sw.py ghi
-const PHIEN = 'nktv-047737a554';
+const PHIEN = 'nktv-9d3ac1973e';
 const TEP = [
   './',
   './config.js',
   './css/app.css',
   './css/bai-giay.css',
+  './css/btc-tap-huan.css',
   './css/dieu-phoi.css',
   './css/giang-sinh.css',
   './css/khao-sat.css',
   './css/nhan-dien.css',
+  './css/tap-huan-vien.css',
   './css/tet.css',
   './css/viec.css',
   './fonts/be-vietnam-pro-400.woff',
@@ -56,6 +58,7 @@ const TEP = [
   './js/v-qltest.js',
   './js/v-quanly.js',
   './js/v-soanlich.js',
+  './js/v-taphuanvien.js',
   './js/v-test.js',
   './js/v-tronggio.js',
   './js/v-tuyenquan.js',

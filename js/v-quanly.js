@@ -31,6 +31,7 @@ export async function tuyenQuanLy(vung, con) {
   if (a === 'danh-muc') return manDanhMuc(vung);
   if (a === 'xac-nhan') return manXacNhan(vung);
   if (a === 'bao-cao') return manBaoCao(vung);
+  if (a === 'bao-cao-ct') return manBaoCaoCT(vung);
   if (a === 'post-test' && b === 'tk') return manThongKeBai(vung, c);
   if (a === 'post-test' && b) return manSoanBai(vung, b === 'moi' ? null : b);
   if (a === 'post-test') return manDsBai(vung);
@@ -53,6 +54,7 @@ export async function manQuanLy(vung) {
       dong({ tieu: 'Buổi sinh hoạt và điểm danh', phu: pt ? 'Tạo lịch, quét mã, xem hiện diện' : 'Xem hiện diện từng buổi', truoc: icon('quet'), href: '#quan-ly/buoi' }),
       pt ? dong({ tieu: 'Đơn xin nghỉ', truoc: icon('don'), sau: so(don.length), href: '#quan-ly/don' }) : null,
       dong({ tieu: 'Báo cáo chuyên cần', truoc: icon('bieu_do'), href: '#quan-ly/bao-cao' }),
+      S.toi.xem_duoc_ten || qt ? dong({ tieu: 'Tham gia chương trình', phu: 'Buổi tập huấn, workshop mỗi người đã dự, để xét danh hiệu', truoc: icon('bieu_do'), href: '#quan-ly/bao-cao-ct' }) : null,
       dong({ tieu: 'Điểm nhóm', phu: 'Xếp hạng 6 nhà theo chuyên cần và test đầu giờ', truoc: icon('sao'), href: '#lich/diem-nhom' }),
       qt ? dong({ tieu: 'Phân công soạn lịch', phu: 'Thêm người soạn lịch cho từng nhà', truoc: icon('lich'), href: '#quan-ly/phan-cong-lich' }) : null,
       qt ? dong({ tieu: 'Thông báo', truoc: icon('chuong'), href: '#quan-ly/thong-bao' }) : null),
@@ -491,9 +493,11 @@ export async function manMotBuoi(vung, id, tc) {
   let loc = 'tat', locCap = 'tat', timChu = '';
   const lai = () => (tc ? tc.lai() : manMotBuoi(vung, id));
   // Chia theo cấp (anh Long 24/11/2026): xem nhanh bao nhiêu Junior có mặt, Junior nào vắng.
-  const CAP = ['Junior', 'Senior', 'Ban cố vấn'], khac = tc ? 'Học viên' : 'Khác';
-  const capCua = (r) => CAP.includes(r.cap) ? r.cap : khac;
-  const dsCap = () => { const co = new Set(bang.map(capCua)); return [...CAP, khac].filter(c => co.has(c)); };
+  // Buổi của đợt (0039): thành viên CLB vào đúng nhóm cấp; học viên (mã HV…) vào nhóm "Học viên"; còn lại là "Khác".
+  const CAP = ['Junior', 'Senior', 'Ban cố vấn'], HOC_VIEN = 'Học viên', khac = 'Khác';
+  const laHV = (r) => !!tc && /^HV/i.test(r.ma || '');
+  const capCua = (r) => laHV(r) ? HOC_VIEN : CAP.includes(r.cap) ? r.cap : khac;
+  const dsCap = () => { const co = new Set(bang.map(capCua)); return [...CAP, ...(tc ? [HOC_VIEN] : []), khac].filter(c => co.has(c)); };
   const khopTT = (r, l) => l === 'tat' || (l === 'mat' ? (r.trang_thai === 'dung' || r.trang_thai === 'tre') : r.trang_thai === l);
   const TEN_TT = { mat: 'có mặt', tre: 'trễ', phep: 'có phép', vang: b.dong ? 'vắng' : 'chưa điểm danh' };
   const gap = new Set();
@@ -647,7 +651,7 @@ export async function manMotBuoi(vung, id, tc) {
     // Hiện luôn giờ vào lớp, để người quét và người được quét cùng thấy lượt này ghi lúc nào.
     const baoXong = (x, tre_, luc_) => x.hoat_dong === false
       ? hienKQ('tre', x.ho_ten, `Vào lớp ${gio(luc_)}. Đã ngừng hoạt động, lượt này vẫn được ghi.`, 'Đã điểm danh')
-      : hienKQ(tre_ ? 'tre' : 'ok', x.ho_ten, [moTaTV(x), 'vào lớp ' + gio(luc_), tre_ ? `trễ ${tre_} phút` : 'đúng giờ'].filter(Boolean).join(' · '), tre_ ? 'Đã điểm danh, trễ' : 'Đã điểm danh');
+      : hienKQ(tre_ ? 'tre' : 'ok', x.ho_ten, [tc && x.loai === 'thanh_vien' ? 'Thành viên CLB' : null, moTaTV(x), 'vào lớp ' + gio(luc_), tre_ ? `trễ ${tre_} phút` : 'đúng giờ'].filter(Boolean).join(' · '), tre_ ? 'Đã điểm danh, trễ' : 'Đã điểm danh');
     let hoanTac = null;
     let quetRa = false;
     if (t) {
@@ -920,6 +924,32 @@ async function manXacNhan(vung) {
     nl.length ? nhom(`Năng lực · ${nl.length}`, nl.map(x => dong({ tieu: x.thanh_vien.ho_ten, phu: `${x.nang_luc.ten} · ${BAC[x.bac - 1]}`, onclick: () => xlNl(x) }))) : null,
     hd.length ? nhom(`Hoạt động · ${hd.length}`, hd.map(x => dong({ tieu: x.thanh_vien.ho_ten, phu: `${x.ten} · ${LOAI_HD[x.loai]}`, onclick: () => xlHd(x) }))) : null,
     !nl.length && !hd.length ? rong('Không có gì đang chờ xác nhận.') : null);
+}
+
+/* ---------- Tham gia chương trình (migration 0039): buổi tập huấn, workshop, ghi nhận để xét danh hiệu, không tính chuyên cần ---------- */
+async function manBaoCaoCT(vung) {
+  const nam = namHoc();
+  const tuO = oNhap('Từ ngày', { type: 'date', value: nam.tu.slice(0, 10) }), denO = oNhap('Đến ngày', { type: 'date', value: nam.den.slice(0, 10) });
+  const vungDs = h('div');
+  let ds = [];
+  const kyHan = () => [tuO.querySelector('input').value, denO.querySelector('input').value];
+  const tai = async () => {
+    const [tu, den] = kyHan();
+    if (!tu || !den || tu > den) return toast('Chọn khoảng ngày hợp lệ.', true);
+    dat(vungDs, h('div', { class: 'dang-tai' }, 'Đang tải…'));
+    try { ds = await S.db.baoCaoThamGiaCt(tu + 'T00:00:00+07:00', den + 'T23:59:59+07:00'); } catch (e) { return dat(vungDs, rong(e.message)); }
+    dat(vungDs, ds.length ? [
+      h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:10px' }, `${ds.length} thành viên · ${ds.reduce((s, x) => s + Number(x.so_buoi), 0)} lượt dự`),
+      h('div', { class: 'nhom' }, ds.map(x => dong({ tieu: x.ho_ten, phu: `${moTaTV(x)} · ${x.so_chuong_trinh} chương trình${x.chuong_trinh ? ' (' + x.chuong_trinh + ')' : ''}`, sau: x.so_buoi + ' buổi', muiTen: false }))),
+      h('button', { class: 'nut phu day', type: 'button', onclick: () => { const [t, d] = kyHan(); taiCSV(`tham-gia-chuong-trinh-${t}-${d}.csv`, [['Mã', 'Họ và tên', 'Generation', 'Nhà', 'Cấp', 'Số buổi', 'Số chương trình', 'Chương trình'], ...ds.map(x => [x.ma, x.ho_ten, x.gen, x.nha, x.cap, x.so_buoi, x.so_chuong_trinh, x.chuong_trinh])]); } }, 'Xuất CSV')
+    ] : rong('Chưa có ai dự buổi của chương trình trong khoảng này.'));
+  };
+  dat(vung, thanhNho('Tham gia chương trình'),
+    h('p', { class: 'tieu-de-phu', style: 'margin-top:4px;text-align:center' }, 'Buổi tập huấn, workshop · Không tính điểm nhóm, không tính chuyên cần'),
+    h('div', { class: 'nhom' }, tuO, denO),
+    h('button', { class: 'nut phu day', type: 'button', style: 'margin-bottom:16px', onclick: tai }, 'Xem'),
+    vungDs);
+  tai();
 }
 
 /* ---------- Báo cáo chuyên cần ---------- */

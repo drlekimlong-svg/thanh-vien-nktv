@@ -341,6 +341,22 @@ export const api = {
   guiPhieuDot: (phieu, tl) => rpc('gui_phieu_dot', { p_phieu: phieu, p_tra_loi: tl }),
   tongHopPhieuDot: (phieu) => rpc('tong_hop_phieu_dot', { p_phieu: phieu }),
   datCaiDatDot: (dot, p) => rpc('dat_cai_dat_dot', { p_dot: dot, p }),
+  // Tập huấn viên, pretest, phiếu theo phần (migration 0038, đặc tả gói A).
+  dsChuongTrinhThv: () => rpc('ds_chuong_trinh_thv'),
+  dkTapHuanVien: (dot, bat) => rpc('dk_tap_huan_vien', { p_dot: dot, p_bat: !!bat }),
+  quetTapHuanVien: (buoi, chuoiQR) => rpc('quet_tap_huan_vien', { p_buoi: buoi, p_khoa: chuoiQR }),
+  ghepTayThv: (buoi, hv, thv) => rpc('ghep_tay_thv', { p_buoi: buoi, p_hv: hv, p_thv: thv || null }),
+  hvCuaToiThv: (dot) => rpc('hv_cua_toi_thv', { p_dot: dot }),
+  luuNhanXetHv: (buoi, hv, chu) => rpc('luu_nhan_xet_hv', { p_buoi: buoi, p_hv: hv, p_nhan_xet: chu }),
+  luuPhanTuThv: (buoi, p) => rpc('luu_phan_tu_thv', { p_buoi: buoi, p }),
+  dsPhanTuDot: (dot) => rpc('ds_phan_tu_dot', { p_dot: dot }),
+  moPretest: (buoi, hv) => rpc('mo_pretest', { p_buoi: buoi, p_hv: hv }),
+  luuPretest: (buoi, hv, p) => rpc('luu_pretest', { p_buoi: buoi, p_hv: hv, p }),
+  xoaPretest: (id) => rpc('xoa_pretest', { p_id: id }),
+  dsGhepBuoi: (buoi) => rpc('ds_ghep_buoi', { p_buoi: buoi }),
+  dsTapHuanVienDot: (dot) => rpc('ds_tap_huan_vien_dot', { p_dot: dot }),
+  dsPretestDot: (dot) => rpc('ds_pretest_dot', { p_dot: dot }),
+  guiPhieuKemLoi: (phieu, traLoi, loiGui, kyTen) => rpc('gui_phieu_kem_loi', { p_phieu: phieu, p_tra_loi: traLoi, p_loi_gui: loiGui || null, p_ky_ten: !!kyTen }),
   luuTieuChiDot: (dot, p) => rpc('luu_tieu_chi_dot', { p_dot: dot, p }),
   dsTieuChiDot: (dot) => rpc('ds_tieu_chi_dot', { p_dot: dot }),
   xetKetQuaDot: (dot) => rpc('xet_ket_qua_dot', { p_dot: dot }),
@@ -377,5 +393,10 @@ export const api = {
   yeuCauCuaToi: () => rpc('yeu_cau_cua_toi'),
   dsDongYDuLieu: () => rpc('ds_dong_y_du_lieu'),
   dsYeuCauDuLieu: () => rpc('ds_yeu_cau_du_lieu'),
-  xuLyYeuCauDuLieu: (id, tt, phanHoi) => rpc('xu_ly_yeu_cau_du_lieu', { p_id: id, p_trang_thai: tt, p_phan_hoi: phanHoi || null })
+  xuLyYeuCauDuLieu: (id, tt, phanHoi) => rpc('xu_ly_yeu_cau_du_lieu', { p_id: id, p_trang_thai: tt, p_phan_hoi: phanHoi || null }),
+
+  // Buổi của chương trình (đợt) cho thành viên CLB: Hôm nay, Lịch, Hồ sơ, báo cáo (migration 0039).
+  buoiChuongTrinh: (tu, den) => rpc('buoi_chuong_trinh', { p_tu: tu, p_den: den }),
+  thamGiaChuongTrinh: (tv) => rpc('tham_gia_chuong_trinh', { p_tv: tv }),
+  baoCaoThamGiaCt: (tu, den) => rpc('bao_cao_tham_gia_ct', { p_tu: tu, p_den: den })
 };

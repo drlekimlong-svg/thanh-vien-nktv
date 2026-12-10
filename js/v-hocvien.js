@@ -3,8 +3,9 @@
 // Phần B: việc cần làm bây giờ, mã điểm danh, lịch học, chọn ca, tài liệu, checklist, câu hỏi, thông báo.
 import { S } from './state.js';
 import {
-  h, dat, dong, nhom, moSheet, thu, toast, bieuTuong, gio, ngay, ngayGio, rong, oNhap, oChon, xacNhan, soLieu, soVN, dauNgay
+  h, dat, dong, nhom, moSheet, thu, toast, bieuTuong, gio, ngay, ngayGio, rong, oNhap, oChon, oBat, xacNhan, soLieu, soVN, dauNgay, tenDep
 } from './ui.js';
+import { batMayQuet, docAnh, moAmThanh, kieu, noi } from './quet.js';
 import { moMaCuaToi, moThongBao } from './v-homnay.js';
 import { moDuLieuCuaToi } from './v-dulieu.js';
 import { manCauHoi, moChecklist, soMucChecklist, hangTaiLieu } from './v-tronggio.js';
@@ -26,6 +27,7 @@ const thanh = (tieu, href, nhan) =>
 
 export async function tuyenHocVien(vung, tab, con = []) {
   if (tab === 'hom-nay' && con[0] === 'cau-hoi') return manHVCauHoi(vung, con[1], con[2]);
+  if (tab === 'hom-nay' && con[0] === 'quet-thv') return manQuetThv(vung, con[1]);
   if (tab === 'hom-nay' && con[0] === 'phieu') return manBaiGiay(vung, con[1]);
   // #khoa/<id>: trang của một khóa. #lich/<id>, #tai-lieu/<id>, #ket-qua/<id>: chỉ khóa đó.
   if (tab === 'khoa') return manHVKhoa(vung, con[0]);
@@ -55,36 +57,125 @@ function guiYeuCau(dotId, sauKhi) {
 }
 
 /* ---------- Làm phiếu đánh giá ---------- */
+// Anh Long (10/12/2026) mặc định ô "Lời gửi gắm" bắt buộc khi phiếu có tập huấn viên; đổi thành false để cho bỏ trống.
+const LOI_GUI_BAT_BUOC = true;
+const KHONG_BAT_BUOC = /\(không bắt buộc\)\s*$/i;
+
 function moPhieu(f, sauKhi) {
+  // Máy chủ báo chưa gửi được (chưa điểm danh, chưa tới giờ, quá hạn…): chỉ nói lý do, không mở form.
+  if (f.ly_do) { moSheet({ tieuDe: f.ten, noiDung: h('p', { class: 'bang-tin' }, f.ly_do) }); return; }
   const tl = {};
+  const coLoi = !!(f.danh_gia_thv && f.thv);
+  const oLoi = oNhap(LOI_GUI_BAT_BUOC ? 'Lời gửi gắm cho tập huấn viên' : 'Lời gửi gắm cho tập huấn viên (không bắt buộc)', { the: 'textarea', rows: 4, maxlength: 1000 });
+  const oKy = oBat('Ký tên tôi dưới lời gửi gắm', { checked: false });
   const than = h('div', null,
     f.mo_ta ? h('p', { class: 'chu-nho', style: 'margin-bottom:12px' }, f.mo_ta) : null,
     h('div', { class: 'bang-tin' + (f.an_danh ? ' xanh' : '') }, f.an_danh
       ? 'Phiếu ẩn danh: câu trả lời của bạn không gắn với tên bạn, giờ gửi chỉ ghi theo ngày. App vẫn ghi là bạn đã gửi, để tính tiêu chí hoàn thành.'
       : 'Phiếu này có tên: Ban tổ chức thấy bạn trả lời gì.'),
+    f.cong_nhan ? h('div', { class: 'bang-tin' }, 'Gửi phiếu để buổi được công nhận.') : null,
+    f.danh_gia_thv ? h('div', { class: 'bang-tin xanh' }, f.thv
+      ? 'Phiếu này đánh giá tập huấn viên ' + tenDep(f.thv.ho_ten) + '.'
+      : 'Bạn chưa ghép với tập huấn viên; phần đánh giá chung vẫn gửi được.') : null,
     (f.cau || []).map(c => {
-      const nhan = c.noi_dung + (c.bat_buoc ? '' : ' (không bắt buộc)');
+      // Nội dung câu cũ trên máy chủ đã có sẵn chữ này, nên chỉ nối thêm khi chưa có.
+      const nhan = c.noi_dung + (c.bat_buoc || KHONG_BAT_BUOC.test(c.noi_dung) ? '' : ' (không bắt buộc)');
       if (c.loai === 'thang5') {
-        const o = h('div', { class: 'o' }, h('span', null, nhan),
-          h('div', { class: 'chon-ngang', style: 'padding:6px 0 0' }, [1, 2, 3, 4, 5].map(n =>
+        const nt = c.nhan_thang;
+        return h('div', { class: 'o' }, h('span', null, nhan),
+          h('div', { class: 'chon-ngang', style: 'padding:6px 0 ' + (nt ? '4px' : '0') }, [1, 2, 3, 4, 5].map(n =>
             h('button', { class: 'vien', type: 'button', 'aria-pressed': 'false', onclick: (e) => {
               tl[c.id] = String(n);
               e.currentTarget.parentElement.querySelectorAll('.vien').forEach((v, i) => v.setAttribute('aria-pressed', i === n - 1 ? 'true' : 'false'));
-            } }, String(n)))));
-        return o;
+            } }, String(n)))),
+          nt ? h('div', { class: 'th-nhan-thang' }, h('span', null, nt[0]), h('span', null, nt[1])) : null);
+      }
+      if (c.loai === 'nhieu') {
+        const chon = new Set();
+        return h('div', { class: 'o' }, h('span', null, nhan),
+          h('div', { class: 'nhom', style: 'margin:6px 0 0' }, (c.lua_chon || []).map(x => oBat(x, { onchange: (e) => {
+            if (e.target.checked) chon.add(x); else chon.delete(x);
+            const ds = (c.lua_chon || []).filter(y => chon.has(y));   // giữ đúng thứ tự lựa chọn
+            if (ds.length) tl[c.id] = ds; else delete tl[c.id];
+          } }))));
       }
       if (c.loai === 'chon') {
         return oChon(nhan, [['', 'Chưa chọn'], ...(c.lua_chon || []).map(x => [x, x])], '', { onchange: (e) => { tl[c.id] = e.target.value; } });
       }
       return oNhap(nhan, { the: 'textarea', rows: 4, oninput: (e) => { tl[c.id] = e.target.value; } });
     }),
+    coLoi ? [
+      oLoi, oKy,
+      h('p', { class: 'chu-nho', style: 'margin:2px 0 12px' },
+        'Lời gửi gắm chỉ tới tập huấn viên sau ngày công bố điểm. Không ký tên thì tên bạn không hiện kèm lời. Nhóm của bạn chỉ khoảng 3 người, nên ai biết danh sách nhóm vẫn có thể đoán được người viết.')
+    ] : null,
     h('button', { class: 'nut day', type: 'button', style: 'margin-top:4px', onclick: async () => {
-      const thieu = (f.cau || []).filter(c => c.bat_buoc && !String(tl[c.id] || '').trim());
+      const trong = (c) => { const v = tl[c.id]; return Array.isArray(v) ? !v.length : !String(v || '').trim(); };
+      const thieu = (f.cau || []).filter(c => c.bat_buoc && trong(c));
       if (thieu.length) return toast('Còn ' + thieu.length + ' câu bắt buộc chưa trả lời.', true);
-      if (await thu(() => S.db.guiPhieuDot(f.id, tl), 'Đã gửi phiếu')) { s.dong(); if (sauKhi) sauKhi(); }
+      const loi = oLoi.querySelector('textarea').value.trim();
+      if (coLoi && LOI_GUI_BAT_BUOC && !loi) return toast('Bạn chưa viết lời gửi gắm cho tập huấn viên.', true);
+      const ky = oKy.querySelector('input').checked;
+      const gui = f.danh_gia_thv ? () => S.db.guiPhieuKemLoi(f.id, tl, coLoi ? loi : '', coLoi && ky) : () => S.db.guiPhieuDot(f.id, tl);
+      if (await thu(gui, 'Đã gửi phiếu')) { s.dong(); if (sauKhi) sauKhi(); }
     } }, 'Gửi phiếu'),
     h('p', { class: 'chu-nho', style: 'margin-top:10px' }, 'Gửi rồi thì không sửa lại được.'));
   const s = moSheet({ tieuDe: f.ten, noiDung: h('div', { class: 'nhom', style: 'background:none;box-shadow:none;margin:0' }, than) });
+}
+
+/* ---------- Quét mã tập huấn viên (#hom-nay/quet-thv/<buổi>) ---------- */
+async function manQuetThv(vung, buoiId) {
+  const tc = await S.db.hvTrangChu().catch(() => null);
+  const b = ((tc && tc.buoi_gan) || []).find(x => x.id === buoiId);
+  const lui = thanh('Quét mã tập huấn viên', '#hom-nay', 'Hôm nay');
+  if (!b) return dat(vung, lui, rong('Không thấy buổi này trong các buổi gần đây của bạn.'));
+  if (!b.toi_vao) return dat(vung, lui, rong('Bạn cần điểm danh buổi này trước, rồi mới quét mã tập huấn viên.'));
+
+  const video = h('video', { playsinline: true, muted: true });
+  const baoCam = h('div', { class: 'bao' }, 'Bấm “Bật máy quét”, rồi đưa mã điểm danh trên app của tập huấn viên vào khung.');
+  const ketQua = h('div', { 'aria-live': 'polite' });
+  let tatMay = null, dangGui = false, cuoi = { k: '', t: 0 };
+  const hien = (loai, tieu, phu) => dat(ketQua, h('div', { class: 'ket-qua-quet ' + loai }, h('div', { class: 'tieu' }, tieu), phu ? h('div', { class: 'phu' }, phu) : null));
+
+  async function nhanMa(chu) {
+    if (dangGui || (chu === cuoi.k && Date.now() - cuoi.t < 4000)) return;   // cùng một mã đang trước camera: im lặng
+    cuoi = { k: chu, t: Date.now() }; dangGui = true;
+    try {
+      const r = await S.db.quetTapHuanVien(buoiId, chu);
+      if (r && r.ok) {
+        const ten = tenDep(r.thv.ho_ten);
+        kieu('ok'); noi('Đã ghép với ' + ten);
+        hien('ok', r.doi ? 'Đã đổi sang ' + ten : 'Đã ghép với ' + ten, r.doi && r.ten_cu ? 'Trước đó: ' + tenDep(r.ten_cu) : null);
+        if (tatMay) { tatMay(); tatMay = null; }
+        setTimeout(() => { location.hash = '#hom-nay'; }, 900);
+        return;
+      }
+      kieu('loi'); hien('loi', (r && r.loi) || 'Không ghép được, thử quét lại.');
+    } catch (e) {
+      kieu('loi'); hien('loi', e.message || 'Không ghép được, thử quét lại.');
+    }
+    dangGui = false;
+  }
+
+  const nutCam = h('button', { class: 'nut', type: 'button', onclick: async () => {
+    if (tatMay) { tatMay(); tatMay = null; nutCam.textContent = 'Bật máy quét'; baoCam.hidden = false; return; }
+    moAmThanh(); baoCam.textContent = 'Đang mở camera…'; baoCam.hidden = false;
+    try { tatMay = await batMayQuet(video, nhanMa); baoCam.hidden = true; nutCam.textContent = 'Tắt máy quét'; }
+    catch (e) { baoCam.textContent = e.message; }
+  } }, 'Bật máy quét');
+  const nhapAnh = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, onchange: async (e) => {
+    const t = e.target.files[0]; e.target.value = ''; if (!t) return;
+    moAmThanh();
+    const chu = await docAnh(t);
+    if (chu) nhanMa(chu); else { kieu('loi'); hien('loi', 'Không đọc được mã trong ảnh', 'Chụp gần hơn, đủ sáng, để mã nằm trọn trong ảnh.'); }
+  } });
+
+  dat(vung, lui,
+    h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:12px' }, b.ten, b.thv ? ' · đang ghép với ' + tenDep(b.thv.ho_ten) : ''),
+    h('div', { class: 'khung-quet' }, video, h('div', { class: 'ngam' }), baoCam),
+    ketQua, nhapAnh,
+    h('div', { class: 'hang-nut', style: 'margin-bottom:8px' }, nutCam, h('button', { class: 'nut phu', type: 'button', onclick: () => nhapAnh.click() }, 'Chụp ảnh mã')),
+    h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:20px' }, 'Nhờ tập huấn viên mở “Mã điểm danh của tôi” trong app của họ, rồi đưa mã vào khung.'));
 }
 
 /* ---------- Kết quả và giấy chứng nhận ---------- */
@@ -154,7 +245,7 @@ export async function manHVHomNay(vung) {
   const phieu = [];
   for (const d of mo) {
     const ps = await S.db.dsPhieuDot(d.id).catch(() => []);
-    ps.filter(p => p.mo && !p.toi_da_gui && (!p.han || new Date(p.han) > new Date()))
+    ps.filter(p => p.duoc_gui && !p.toi_da_gui)
       .forEach(p => phieu.push(Object.assign({ dot_ma: d.ma }, p)));
   }
   // Nhóm Zalo của từng đợt đang học (migration 0017): thư ký dán link và ảnh QR vào app.
@@ -167,12 +258,24 @@ export async function manHVHomNay(vung) {
   const buoiGan = (tc && tc.buoi_gan) || [];
   const canChon = (tc && tc.can_chon) || [];
   const lai = () => manHVHomNay(vung);
+  const hanPhieu = (p) => p.han_rieng || p.han;
+  // Việc cần làm bây giờ (tối đa ba dòng): điểm danh, ghép tập huấn viên, gửi phiếu.
+  const viecCan = [
+    ...buoiGan.filter(b => !b.toi_vao && !b.dong && khungGio(b).dang).map(b => dong({ tieu: 'Mở mã điểm danh', phu: b.ten, truoc: icon('qr'), onclick: moMaCuaToi })),
+    ...buoiGan.filter(b => b.phan === 'thuc_hanh' && b.toi_vao && !b.thv && !b.dong).map(b => dong({ tieu: 'Quét mã tập huấn viên', phu: b.ten, truoc: icon('qr'), href: '#hom-nay/quet-thv/' + b.id })),
+    ...phieu.map(p => dong({ tieu: 'Gửi phiếu ' + p.ten, phu: [hanPhieu(p) ? 'hạn ' + ngayGio(hanPhieu(p)) : null, p.cong_nhan ? 'để buổi được công nhận' : null].filter(Boolean).join(' · ') || null,
+      truoc: icon('phieu'), onclick: () => moPhieu(p, lai) }))
+  ].slice(0, 3);
 
   // Mỗi buổi gần giờ này: nói đúng một việc đang cần làm, không hiện việc chưa tới giờ.
-  const theBuoi = (b) => {
+  const khungGio = (b) => {
     const bd = new Date(b.bat_dau).getTime();
     const kt = b.ket_thuc ? new Date(b.ket_thuc).getTime() : bd + 4 * 3600e3;
-    const dangTrongBuoi = nay >= bd - 30 * 60e3 && nay <= kt + 60 * 60e3;
+    return { bd, dang: nay >= bd - 30 * 60e3 && nay <= kt + 60 * 60e3 };
+  };
+  const theBuoi = (b) => {
+    const { bd, dang: dangTrongBuoi } = khungGio(b);
+    const thucHanh = b.phan === 'thuc_hanh' && b.toi_vao;   // đã điểm danh buổi thực hành thì mới ghép tập huấn viên
     const coRa = b.ra_sau_phut !== null && b.ra_sau_phut !== undefined;
     const viec = !b.toi_vao ? 'Chưa điểm danh vào'
       : coRa && !b.toi_ra ? `Đã vào ${gio(b.toi_vao)} · chưa điểm danh ra`
@@ -183,10 +286,15 @@ export async function manHVHomNay(vung) {
       h('h2', null, b.ten),
       h('div', { class: 'chi-tiet' }, [ngayGio(b.bat_dau), b.phan ? PHAN[b.phan] : null, b.dia_diem].filter(Boolean).join(' · ')),
       h('div', { class: 'chi-tiet', style: 'margin-top:4px;font-weight:600;color:var(--chu)' }, viec),
+      thucHanh && b.thv ? h('div', { class: 'chi-tiet', style: 'margin-top:4px' }, 'Tập huấn viên: ', [tenDep(b.thv.ho_ten), b.thv.nha].filter(Boolean).join(' · ')) : null,
       h('div', { class: 'hang-nut' },
         // Dấu cách không ngắt giữa "điểm" và "danh" để nút xuống hàng không tách từ ghép.
         dangTrongBuoi && !b.dong ? h('button', { class: 'nut', type: 'button', onclick: moMaCuaToi }, bieuTuong('qr'), 'Mã điểm danh') : null,
-        !b.dong ? h('a', { class: 'nut phu', href: `#hom-nay/cau-hoi/${b.dot_id}/${b.id}`, style: 'text-decoration:none;text-align:center' }, 'Gửi câu hỏi') : null));
+        thucHanh && !b.dong ? h('a', { class: 'nut' + (b.thv ? ' phu' : ''), href: '#hom-nay/quet-thv/' + b.id, style: 'text-decoration:none;text-align:center' }, b.thv ? 'Đổi' : 'Quét mã tập huấn viên') : null,
+        !b.dong ? h('a', { class: 'nut phu', href: `#hom-nay/cau-hoi/${b.dot_id}/${b.id}`, style: 'text-decoration:none;text-align:center' }, 'Gửi câu hỏi') : null),
+      thucHanh && b.thv && b.thv.nhan_xet ? h('div', { class: 'hv-nhan-xet' },
+        h('div', { class: 'tieu' }, 'Nhận xét của tập huấn viên'), h('p', null, b.thv.nhan_xet),
+        b.thv.nhan_xet_luc ? h('div', { class: 'chu-nho' }, ngayGio(b.thv.nhan_xet_luc)) : null) : null);
   };
 
   const hangChon = (b) => dong({
@@ -209,6 +317,8 @@ export async function manHVHomNay(vung) {
 
     !ds.length ? h('div', { class: 'bang-tin' }, 'Tài khoản đã kích hoạt nhưng chưa có đợt tập huấn nào. Ban tổ chức sẽ thêm bạn vào đợt khi danh sách được nạp.') : null,
 
+    viecCan.length ? nhom('Việc cần làm bây giờ', viecCan) : null,
+
     buoiGan.map(theBuoi),
 
     phieuGiay,
@@ -224,11 +334,11 @@ export async function manHVHomNay(vung) {
 
     phieu.length ? nhom('Phiếu đánh giá đang mở', phieu.map(p => dong({
       tieu: p.ten,
-      phu: [p.dot_ma, p.an_danh ? 'ẩn danh' : 'có tên', `${p.so_cau} câu`, p.han ? 'hạn ' + ngay(p.han) : null].filter(Boolean).join(' · '),
+      phu: [p.dot_ma, p.an_danh ? 'ẩn danh' : 'có tên', `${p.so_cau} câu`, hanPhieu(p) ? 'hạn ' + ngay(hanPhieu(p)) : null, p.cong_nhan ? 'Gửi phiếu để buổi được công nhận' : null].filter(Boolean).join(' · '),
       truoc: icon('phieu'), onclick: () => moPhieu(p, lai)
     }))) : null,
 
-    mo.length && !buoiGan.length && !canChon.length && !phieu.length && !phieuGiay.length
+    mo.length && !viecCan.length && !buoiGan.length && !canChon.length && !phieu.length && !phieuGiay.length
       ? h('div', { class: 'bang-tin xanh' }, 'Bây giờ không có việc gì cần làm. Tới giờ buổi học, nút điểm danh sẽ hiện ngay ở đây. Lịch cả đợt nằm ở tab Lịch.')
       : null,
 

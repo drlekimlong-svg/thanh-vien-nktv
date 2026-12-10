@@ -8,6 +8,8 @@ import { duLieuGia } from './demo-dulieu.js';
 import { khaoSatGia } from './demo-khaosat.js';
 import { phanCongGia } from './demo-phancong.js';
 import { lich24Gia } from './demo-lich24.js';
+import { tapHuanVienGia } from './demo-taphuanvien.js';
+import { chuongTrinhGia } from './demo-chuongtrinh.js';
 const uid = () => 'x' + Math.random().toString(36).slice(2, 12);
 const NHA = ['Seiryu', 'Suzaku', 'Byakko', 'Genbu', 'Kirin', 'Yin-Yang Kois'];
 
@@ -39,6 +41,9 @@ export function demo(vai) {
     { id: 'bd3', dot_id: 'o1', ten: 'Thực hành ca chiều', bat_dau: new Date(nay + 3 * ngay + 5 * 3600e3).toISOString(), ket_thuc: null, dia_diem: 'Phòng đọc phim', noi_dung: null, nhom_truc: null, chu_tri: null, tre_sau_phut: 10, ra_sau_phut: null, tinh_chuyen_can: true, dong: false, phan: 'thuc_hanh', nhom_chon: 'Thực hành tuần 1', can_dang_ky: true, suc_chua: 3, mo_dang_ky_tu: null, han_dang_ky: new Date(nay + 2 * ngay).toISOString() },
     // Buổi lượng giá của một nhóm: phiếu trả lời bài giấy g2, g3 gắn vào đây (demo-baigiay.js, migration 0025). h0 đã điểm danh, h1 chưa.
     { id: 'bd5', dot_id: 'o1', ten: 'Lượng giá · Nhóm 1', bat_dau: new Date(nay - 30 * 60e3).toISOString(), ket_thuc: new Date(nay + 60 * 60e3).toISOString(), dia_diem: 'Phòng 1', noi_dung: null, nhom_truc: null, chu_tri: null, tre_sau_phut: 10, ra_sau_phut: null, tinh_chuyen_can: true, dong: false, phan: 'luong_gia', nhom_chon: null, can_dang_ky: false, suc_chua: null, mo_dang_ky_tu: null, han_dang_ky: null },
+    // Gói A (migration 0038): buổi lý thuyết đã qua có giờ vào/ra, và buổi thực hành đang diễn ra để thử ghép tập huấn viên, pretest.
+    { id: 'bd0', dot_id: 'o1', ten: 'Lý thuyết mở đầu', bat_dau: new Date(nay - 2 * ngay).toISOString(), ket_thuc: new Date(nay - 2 * ngay + 2 * 3600e3).toISOString(), dia_diem: 'Giảng đường 3', noi_dung: null, nhom_truc: null, chu_tri: null, tre_sau_phut: 10, ra_sau_phut: 60, tinh_chuyen_can: true, dong: true, phan: 'ly_thuyet', nhom_chon: null, can_dang_ky: false, suc_chua: null, mo_dang_ky_tu: null, han_dang_ky: null },
+    { id: 'bd6', dot_id: 'o1', ten: 'Thực hành ca đang diễn ra', bat_dau: new Date(nay - 50 * 60e3).toISOString(), ket_thuc: new Date(nay + 2 * 3600e3).toISOString(), dia_diem: 'Phòng đọc phim', noi_dung: null, nhom_truc: null, chu_tri: null, tre_sau_phut: 10, ra_sau_phut: null, tinh_chuyen_can: true, dong: false, phan: 'thuc_hanh', nhom_chon: null, can_dang_ky: false, suc_chua: null, mo_dang_ky_tu: null, han_dang_ky: null },
     { id: 'bd4', dot_id: 'o1', ten: 'Lượng giá cuối đợt', bat_dau: new Date(nay + 20 * ngay).toISOString(), ket_thuc: null, dia_diem: null, noi_dung: null, nhom_truc: null, chu_tri: null, tre_sau_phut: 5, ra_sau_phut: null, tinh_chuyen_can: true, dong: false, phan: 'luong_gia', nhom_chon: null, can_dang_ky: false, suc_chua: null, mo_dang_ky_tu: null, han_dang_ky: null }
   );
   const dd = [{ buoi_id: 'b1', thanh_vien_id: 't0', luc: buoi[0].bat_dau, cach: 'qr' }, { buoi_id: 'b1', thanh_vien_id: 't2', luc: new Date(new Date(buoi[0].bat_dau).getTime() + 15 * 60e3).toISOString(), cach: 'qr' }];
@@ -161,6 +166,9 @@ export function demo(vai) {
   dd.push({ buoi_id: 'bd1', thanh_vien_id: 'h3', luc: new Date(nay - 38 * 60e3).toISOString(), cach: 'ma_dong', ra_luc: null });
   dd.push({ buoi_id: 'bd5', thanh_vien_id: 'h0', luc: new Date(nay - 25 * 60e3).toISOString(), cach: 'ma_dong', ra_luc: null });
   dd.push({ buoi_id: 'bd5', thanh_vien_id: 'h3', luc: new Date(nay - 26 * 60e3).toISOString(), cach: 'ma_dong', ra_luc: null });
+  // Gói A: h1, h2, h3 đã học buổi lý thuyết mở đầu (có giờ vào/ra); h0, h1, h2, h3 đã điểm danh buổi thực hành đang diễn ra.
+  [['h1', 1], ['h2', 3], ['h3', 5]].forEach(([id, ph]) => dd.push({ buoi_id: 'bd0', thanh_vien_id: id, luc: new Date(nay - 2 * ngay + ph * 60e3).toISOString(), cach: 'ma_dong', ra_luc: new Date(nay - 2 * ngay + (100 + ph) * 60e3).toISOString() }));
+  [['h0', 45], ['h1', 44], ['h2', 43], ['h3', 40]].forEach(([id, ph]) => dd.push({ buoi_id: 'bd6', thanh_vien_id: id, luc: new Date(nay - ph * 60e3).toISOString(), cach: 'ma_dong', ra_luc: null }));
   const taiLieu = [
     { id: 'tl1', dot_id: 'o1', buoi_id: 'bd1', ten: 'Slide lý thuyết X-quang bụng', mo_ta: 'Bản PDF', lien_ket: 'https://drive.google.com/mau-slide', thu_tu: 1, mo_tu: null, can_diem_danh: false },
     { id: 'tl2', dot_id: 'o1', buoi_id: 'bd1', ten: 'Bộ phim tập đọc', mo_ta: null, lien_ket: 'https://drive.google.com/mau-phim', thu_tu: 2, mo_tu: null, can_diem_danh: true },
@@ -206,20 +214,36 @@ export function demo(vai) {
     { bai_id: 'bt1', thanh_vien_id: 'h1', diem: 7 }, { bai_id: 'bt2', thanh_vien_id: 'h1', diem: 6 },
     { bai_id: 'bt1', thanh_vien_id: 'h2', diem: 4 }, { bai_id: 'bt2', thanh_vien_id: 'h2', diem: 5 }
   ];
-  const phieu = [{ id: 'f1', dot_id: 'o1', ten: 'Phiếu đánh giá cuối đợt', mo_ta: 'Gửi trước khi nhận giấy chứng nhận.', an_danh: true, mo: true, han: new Date(nay + 15 * ngay).toISOString(), tao_luc: new Date(nay - 2 * ngay).toISOString() }];
+  const phieu = [{ id: 'f1', dot_id: 'o1', ten: 'Phiếu đánh giá cuối đợt', mo_ta: 'Gửi trước khi nhận giấy chứng nhận.', an_danh: true, mo: true, han: new Date(nay + 15 * ngay).toISOString(), tao_luc: new Date(nay - 2 * ngay).toISOString() },
+    // Gói A: phiếu theo phần. f2 đánh giá tập huấn viên buổi thực hành, f3 là phiếu cuối buổi lý thuyết; cả hai phải gửi mới được công nhận buổi.
+    { id: 'f2', dot_id: 'o1', ten: 'Phiếu sau buổi thực hành', mo_ta: 'Đánh giá buổi thực hành và tập huấn viên của bạn.', an_danh: true, mo: true, han: new Date(nay + 15 * ngay).toISOString(), tao_luc: new Date(nay - ngay).toISOString(),
+      phan: 'thuc_hanh', cong_nhan: true, danh_gia_thv: true, mo_sau_buoi: false, han_sau_buoi: 3 },
+    { id: 'f3', dot_id: 'o1', ten: 'Phiếu sau buổi lý thuyết', mo_ta: null, an_danh: true, mo: true, han: new Date(nay + 15 * ngay).toISOString(), tao_luc: new Date(nay - ngay).toISOString(),
+      phan: 'ly_thuyet', cong_nhan: true, danh_gia_thv: false, mo_sau_buoi: false, han_sau_buoi: null }];
   const phieuCau = [
     { id: 'fc1', phieu_id: 'f1', thu_tu: 1, noi_dung: 'Buổi học có ích với bạn không?', loai: 'thang5', lua_chon: null, bat_buoc: true },
     { id: 'fc2', phieu_id: 'f1', thu_tu: 2, noi_dung: 'Tập huấn viên giảng dễ hiểu không?', loai: 'thang5', lua_chon: null, bat_buoc: true },
-    { id: 'fc3', phieu_id: 'f1', thu_tu: 3, noi_dung: 'Điều bạn muốn Ban tổ chức làm khác đi (không bắt buộc)', loai: 'chu', lua_chon: null, bat_buoc: false }
+    { id: 'fc3', phieu_id: 'f1', thu_tu: 3, noi_dung: 'Điều bạn muốn Ban tổ chức làm khác đi (không bắt buộc)', loai: 'chu', lua_chon: null, bat_buoc: false },
+    { id: 'fc4', phieu_id: 'f2', thu_tu: 1, noi_dung: 'Tập huấn viên hướng dẫn dễ hiểu đến đâu?', loai: 'thang5', lua_chon: null, nhan_thang: ['Rất khó hiểu', 'Rất dễ hiểu'], bat_buoc: true },
+    { id: 'fc5', phieu_id: 'f2', thu_tu: 2, noi_dung: 'Điều nào giúp bạn học tốt nhất? (chọn nhiều)', loai: 'nhieu', lua_chon: ['Xem mẫu', 'Tự thực hành', 'Được sửa ngay', 'Phim minh họa'], bat_buoc: true },
+    { id: 'fc6', phieu_id: 'f2', thu_tu: 3, noi_dung: 'Góp ý thêm cho buổi thực hành (không bắt buộc)', loai: 'chu', lua_chon: null, bat_buoc: false },
+    { id: 'fc7', phieu_id: 'f3', thu_tu: 1, noi_dung: 'Bài giảng lý thuyết rõ ràng không?', loai: 'thang5', lua_chon: null, nhan_thang: null, bat_buoc: true },
+    { id: 'fc8', phieu_id: 'f3', thu_tu: 2, noi_dung: 'Điều bạn muốn nghe kỹ hơn (không bắt buộc)', loai: 'chu', lua_chon: null, bat_buoc: false }
   ];
   // Hai người đã gửi: dòng trả lời không gắn tên vì phiếu ẩn danh, giờ làm tròn theo ngày.
   const phieuDaGui = [
     { phieu_id: 'f1', thanh_vien_id: 'h1', luc: new Date(nay - ngay).toISOString() },
-    { phieu_id: 'f1', thanh_vien_id: 'h3', luc: new Date(nay - ngay).toISOString() }
+    { phieu_id: 'f1', thanh_vien_id: 'h3', luc: new Date(nay - ngay).toISOString() },
+    { phieu_id: 'f2', thanh_vien_id: 'h1', luc: new Date(nay - 3600e3).toISOString() },
+    { phieu_id: 'f2', thanh_vien_id: 'h3', luc: new Date(nay - 3000e3).toISOString() },
+    { phieu_id: 'f3', thanh_vien_id: 'h3', luc: new Date(nay - 3000e3).toISOString() }
   ];
   const phieuTraLoi = [
     { id: 'ft1', phieu_id: 'f1', nguoi: null, tra_loi: { fc1: '5', fc2: '4', fc3: 'Thêm thời gian hỏi đáp.' }, luc: ngayVN(nay - ngay) + 'T00:00:00+07:00' },
-    { id: 'ft2', phieu_id: 'f1', nguoi: null, tra_loi: { fc1: '4', fc2: '5', fc3: '' }, luc: ngayVN(nay - ngay) + 'T00:00:00+07:00' }
+    { id: 'ft2', phieu_id: 'f1', nguoi: null, tra_loi: { fc1: '4', fc2: '5', fc3: '' }, luc: ngayVN(nay - ngay) + 'T00:00:00+07:00' },
+    { id: 'ft3', phieu_id: 'f2', nguoi: null, thv_id: 't2', tra_loi: { fc4: '5', fc5: ['Xem mẫu', 'Được sửa ngay'], fc6: 'Cần thêm một bộ phim.' }, luc: ngayVN(nay) + 'T00:00:00+07:00' },
+    { id: 'ft4', phieu_id: 'f2', nguoi: null, thv_id: 't5', tra_loi: { fc4: '4', fc5: ['Tự thực hành'], fc6: '' }, luc: ngayVN(nay) + 'T00:00:00+07:00' },
+    { id: 'ft5', phieu_id: 'f3', nguoi: null, tra_loi: { fc7: '4', fc8: '' }, luc: ngayVN(nay) + 'T00:00:00+07:00' }
   ];
   const tieuChi = [
     { id: 'tc1', dot_id: 'o1', ten: 'Dự buổi lý thuyết', loai: 'co_mat_buoi', buoi_id: 'bd1', phan: null, so_buoi: null, nguong: null, phieu_id: null, cot_loi: true, thu_tu: 1 },
@@ -282,6 +306,8 @@ export function demo(vai) {
     if (b.can_dang_ky) return dangKy.filter(k => k.buoi_id === b.id).map(k => hv.find(h => h.id === k.thanh_vien_id)).filter(Boolean);
     return dotHv.filter(x => x.dot_id === b.dot_id && x.trang_thai === 'ghi_danh').map(x => hv.find(h => h.id === x.thanh_vien_id)).filter(Boolean);
   };
+  // Buổi của đợt: thêm thành viên CLB đã điểm danh (0039), không ai bị coi là vắng.
+  const nguoiCoMat = (b) => nguoiCuaBuoi(b).concat(b && b.dot_id ? tv.filter(t => dd.some(x => x.buoi_id === b.id && x.thanh_vien_id === t.id)) : []);
   const trongBuoi = (b, id) => nguoiCuaBuoi(b).some(t => t.id === id);
   const dem = (ds) => { const o = { tong: ds.length, dung: 0, tre: 0, phep: 0, vang: 0 }; ds.forEach(x => { o[x]++; }); return o; };
   const cham = (l, tl, tuDong) => {
@@ -291,7 +317,7 @@ export function demo(vai) {
   };
   const coBoSung = (r, o) => Object.assign(r, o);
 
-  return {
+  const goc = {
     coPhien: () => phien,
     async dangNhap() { phien = true; },
     async dangXuat() { phien = false; },
@@ -362,7 +388,7 @@ export function demo(vai) {
       if (!t) return { ok: false, loi: 'Mã này không thuộc thành viên nào.' };
       // Người quét phải thuộc danh sách của đúng buổi này (migration 0014).
       if (!b.dot_id && t.loai === 'hoc_vien') return { ok: false, id: t.id, ho_ten: t.ho_ten, loi: 'Đây là mã của học viên tập huấn, không thuộc buổi sinh hoạt CLB.' };
-      if (b.dot_id && !trongBuoi(b, t.id)) {
+      if (b.dot_id && t.loai !== 'thanh_vien' && !trongBuoi(b, t.id)) {   // thành viên CLB dự được buổi của đợt (0039)
         return { ok: false, id: t.id, ho_ten: t.ho_ten,
           loi: b.can_dang_ky && dotHv.some(x => x.dot_id === b.dot_id && x.thanh_vien_id === t.id && x.trang_thai === 'ghi_danh')
             ? t.ho_ten + ' chưa đăng ký ca này. Xếp vào ca rồi điểm danh lại.'
@@ -396,12 +422,12 @@ export function demo(vai) {
       await gioi();
       const b = buoi.find(x => x.id === id);
       if (b && b.dot_id && !thayDuocDot(b.dot_id)) return [];
-      return nguoiCuaBuoi(b).map(t => Object.assign({ thanh_vien_id: t.id, ma: t.ma, ho_ten: t.ho_ten, gen: t.gen ?? null, nha: t.nha ?? null, cap: t.cap ?? null }, tt(b, t)));
+      return nguoiCoMat(b).map(t => Object.assign({ thanh_vien_id: t.id, ma: t.ma, ho_ten: t.ho_ten, gen: t.gen ?? null, nha: t.nha ?? null, cap: t.cap ?? null }, tt(b, t)));
     },
     async soTongBuoi(id) {
       const b = buoi.find(x => x.id === id);
-      const o = dem(nguoiCuaBuoi(b).map(t => tt(b, t).trang_thai));
-      return Object.assign(o, { da_ra: nguoiCuaBuoi(b).filter(t => tt(b, t).ra_luc).length });
+      const o = dem(nguoiCoMat(b).map(t => tt(b, t).trang_thai));
+      return Object.assign(o, { da_ra: nguoiCoMat(b).filter(t => tt(b, t).ra_luc).length });
     },
     async chuyenCan(id) {
       const t = tv.find(x => x.id === id) || hv.find(x => x.id === id);
@@ -1219,4 +1245,7 @@ export function demo(vai) {
     // Lịch 24 ô tính sao (migration 0029).
     ...lich24Gia({ tv, me, diemCong })
   };
+  // Tập huấn viên, pretest, phiếu theo phần (migration 0038): thêm hàm mới và bọc các hàm cũ để trả thêm trường.
+  return Object.assign(goc, tapHuanVienGia({ goc, tv, hv, dot, dotHv, buoi, dd, me, toiId, hvDangNhap, phieu, phieuCau, phieuDaGui, phieuTraLoi, checklist, coVaiDot, laBtcDot, thayDuocDot, ngayVN, gioi }),
+    chuongTrinhGia({ tv, dot, dotBtc, buoi, dd, me, hvDangNhap, gioi }));
 }

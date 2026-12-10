@@ -1,0 +1,12 @@
+/* Phần Ban tổ chức của tập huấn viên và phiếu (v-ketqua.js, v-dot.js). Màu chỉ qua biến của nhan-dien.css. */
+.btc-cuon { overflow-x: auto; margin-bottom: 4px; }
+.btc-bang { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+.btc-bang th, .btc-bang td { padding: 9px 10px; text-align: right; border-bottom: 0.5px solid var(--ke); white-space: nowrap; }
+.btc-bang th:first-child, .btc-bang td:first-child { text-align: left; white-space: normal; }
+.btc-bang th { font-size: 0.8125rem; font-weight: 600; color: var(--chu-2); }
+.btc-bang small { display: block; color: var(--chu-2); font-size: 0.8125rem; }
+.btc-sau { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.btc-khoi { padding: 13px 14px; margin-bottom: 10px; }
+.btc-khoi p { margin: 4px 0 0; white-space: pre-wrap; line-height: 1.4; }
+.btc-khoi b { font-size: 0.8125rem; color: var(--chu-2); }
+.btc-ds-chon { max-height: 40vh; overflow-y: auto; margin-bottom: 12px; }

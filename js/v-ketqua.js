@@ -3,7 +3,7 @@
 import { S } from './state.js';
 import {
   h, dat, dong, nhom, moSheet, thu, toast, gio, ngay, ngayGio, soLieu, rong,
-  oNhap, oChon, oBat, xacNhan, taiCSV, boDau, giaTriNgay, soVN
+  oNhap, oChon, oBat, xacNhan, taiCSV, boDau, giaTriNgay, soVN, tenDep
 } from './ui.js';
 import { PHAN, MUC, LOAI_YC, TT_YC, LOAI_CAU, icon, thanh, laBtcQuanLy, thayDuocDot } from './dot-chung.js';
 
@@ -219,25 +219,41 @@ export async function manPhieuDot(vung, dot, phieuId) {
   }
   const lai = () => manPhieuDot(vung, dot);
 
+  // Chữ "(không bắt buộc)" chỉ là dấu hiệu khi soạn: bỏ khỏi nội dung câu, đặt bat_buoc:false; vietCau thêm lại khi hiện để sửa.
+  const KBB = /\s*\(không bắt buộc\)\s*$/i;
   const docCau = (chu) => String(chu || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => {
-    const m = l.match(/^\[(thang5|chon|chu)\]\s*(.*)$/i);
+    const m = l.match(/^\[(thang5|chon|nhieu|chu)(?::([^\]]*))?\]\s*(.*)$/i);
     const loai = m ? m[1].toLowerCase() : 'thang5';
-    let nd = m ? m[2] : l;
-    let lua = null;
-    const p = nd.split('|');
-    if (loai === 'chon' && p.length > 1) { nd = p[0].trim(); lua = p.slice(1).map(x => x.trim()).filter(Boolean); }
-    return { noi_dung: nd, loai, lua_chon: lua, bat_buoc: !/\(không bắt buộc\)$/i.test(nd) };
+    const p = (m ? m[3] : l).split('|').map(x => x.trim());
+    const nhieuLua = (loai === 'chon' || loai === 'nhieu') && p.length > 1;
+    let nd = nhieuLua ? p[0] : (m ? m[3] : l).trim();
+    let lua = nhieuLua ? p.slice(1).filter(Boolean) : null;
+    let batBuoc = !KBB.test(nd);
+    nd = nd.replace(KBB, '').trim();
+    if (lua && lua.length && KBB.test(lua[lua.length - 1])) { batBuoc = false; lua[lua.length - 1] = lua[lua.length - 1].replace(KBB, '').trim(); lua = lua.filter(Boolean); }
+    const c = { noi_dung: nd, loai, lua_chon: lua, bat_buoc: batBuoc };
+    const nt = loai === 'thang5' && m && m[2] ? m[2].split('|').map(x => x.trim()) : null;
+    if (nt && nt.length === 2 && nt[0] && nt[1]) c.nhan_thang = nt;
+    return c;
   }).filter(c => c.noi_dung);
-  const vietCau = (cau) => (cau || []).map(c =>
-    (c.loai === 'thang5' ? '' : '[' + c.loai + '] ') + c.noi_dung + (c.lua_chon ? ' | ' + c.lua_chon.join(' | ') : '')).join('\n');
+  const vietCau = (cau) => (cau || []).map(c => {
+    const dau = c.loai === 'thang5' ? (c.nhan_thang ? '[thang5:' + c.nhan_thang.join('|') + '] ' : '') : '[' + c.loai + '] ';
+    return dau + c.noi_dung + (c.bat_buoc === false ? ' (không bắt buộc)' : '') + (c.lua_chon ? ' | ' + c.lua_chon.join(' | ') : '');
+  }).join('\n');
 
   const sua = (f) => {
     const daGui = f && f.so_gui > 0;
+    // Chưa chọn Phần thì ba công tắc và ô hạn bị khóa và tắt.
+    const capNhatPhan = () => {
+      const v = fo.elements, co = !!v.phan.value;
+      for (const k of ['cn', 'dg', 'ms', 'hs']) { v[k].disabled = !co; if (!co) { if (k === 'hs') v[k].value = ''; else v[k].checked = false; } }
+    };
     const fo = h('form', { onsubmit: async (e) => {
       e.preventDefault();
       const v = fo.elements;
       if (!v.ten.value.trim()) return toast('Cần tên phiếu.', true);
-      const o = { dot_id: dot, ten: v.ten.value.trim(), mo_ta: v.mt.value.trim(), an_danh: v.ad.checked, mo: v.mo.checked, han: v.han.value ? v.han.value + 'T23:59:00+07:00' : '' };
+      const o = { dot_id: dot, ten: v.ten.value.trim(), mo_ta: v.mt.value.trim(), an_danh: v.ad.checked, mo: v.mo.checked, han: v.han.value ? v.han.value + 'T23:59:00+07:00' : '',
+        phan: v.phan.value, cong_nhan: v.cn.checked, danh_gia_thv: v.dg.checked, mo_sau_buoi: v.ms.checked, han_sau_buoi: v.hs.value };
       if (!daGui) o.cau = docCau(v.cau.value);
       if (!daGui && !o.cau.length) return toast('Chưa có câu nào.', true);
       if (await thu(() => S.db.luuPhieuDot(f ? f.id : null, o), f ? 'Đã lưu' : 'Đã tạo phiếu')) { s.dong(); lai(); }
@@ -248,9 +264,16 @@ export async function manPhieuDot(vung, dot, phieuId) {
         oNhap('Hạn gửi (hết ngày)', { name: 'han', type: 'date', value: f && f.han ? giaTriNgay(f.han) : '' }),
         oBat('Ẩn danh', { name: 'ad', checked: f ? f.an_danh : true, disabled: daGui }),
         oBat('Mở cho học viên gửi', { name: 'mo', checked: f ? f.mo : false })),
+      h('div', { class: 'nhom' },
+        oChon('Phần', [['', 'Không gắn'], ...Object.keys(PHAN).map(k => [k, PHAN[k]])], f ? f.phan || '' : '', { name: 'phan', onchange: capNhatPhan }),
+        oBat('Phải gửi mới được công nhận buổi', { name: 'cn', checked: f && f.cong_nhan, disabled: !(f && f.phan) }),
+        oBat('Đánh giá tập huấn viên (có ô lời gửi gắm)', { name: 'dg', checked: f && f.danh_gia_thv, disabled: !(f && f.phan) }),
+        oBat('Chỉ hiện sau khi buổi kết thúc', { name: 'ms', checked: f && f.mo_sau_buoi, disabled: !(f && f.phan) }),
+        oNhap('Hạn: hết ngày thứ … sau buổi (trống = theo hạn chung)', { name: 'hs', type: 'number', min: 1, step: 1, inputmode: 'numeric', value: f && f.han_sau_buoi ? f.han_sau_buoi : '', disabled: !(f && f.phan) })),
+      h('p', { class: 'chu-nho', style: 'margin-bottom:14px' }, 'Ba công tắc và hạn theo buổi chỉ dùng được khi đã chọn Phần.'),
       daGui ? h('div', { class: 'bang-tin' }, 'Phiếu đã có ', String(f.so_gui), ' người gửi nên không sửa được câu hỏi và chế độ ẩn danh nữa.') : null,
       daGui ? null : h('div', { class: 'nhom' }, oNhap('Các câu hỏi', { the: 'textarea', name: 'cau', rows: 10, value: f ? vietCau(f.cau) : 'Buổi học có ích với bạn không?\nTập huấn viên giảng dễ hiểu không?\n[chu] Điều bạn muốn Ban tổ chức làm khác đi (không bắt buộc)' })),
-      daGui ? null : h('p', { class: 'chu-nho', style: 'margin-bottom:14px' }, 'Mỗi dòng một câu, mặc định là thang 1 đến 5. Mở đầu bằng [chu] để người ta viết chữ, [chon] để chọn một đáp án rồi ngăn các đáp án bằng dấu |. Kết thúc bằng "(không bắt buộc)" thì câu đó bỏ trống được.'),
+      daGui ? null : h('p', { class: 'chu-nho', style: 'margin-bottom:14px' }, 'Mỗi dòng một câu, mặc định là thang 1 đến 5; thêm nhãn hai đầu bằng [thang5:Ít|Nhiều] Câu hỏi. Mở đầu bằng [chu] để người ta viết chữ, [chon] để chọn một đáp án, [nhieu] để chọn nhiều đáp án; với hai dạng sau, ngăn các đáp án bằng dấu |, ví dụ [nhieu] Câu hỏi | a | b | c. Thêm "(không bắt buộc)" vào cuối câu (với [chon] và [nhieu]: ngay trước dấu | đầu tiên) thì câu đó bỏ trống được.'),
       h('p', { class: 'chu-nho', style: 'margin-bottom:14px' }, 'Phiếu ẩn danh: dòng trả lời không gắn với người gửi và giờ gửi làm tròn theo ngày. App vẫn biết ai đã gửi, để tính tiêu chí hoàn thành, nhưng không nối được người với câu trả lời.'),
       h('button', { class: 'nut day', type: 'submit' }, f ? 'Lưu' : 'Tạo phiếu'),
       f ? h('button', { class: 'nut nguy day', type: 'button', style: 'margin-top:10px', onclick: async () => {
@@ -265,7 +288,7 @@ export async function manPhieuDot(vung, dot, phieuId) {
     h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:14px' }, d.ten),
     ds.length ? nhom(null, ds.map(f => dong({
       tieu: f.ten,
-      phu: [f.an_danh ? 'ẩn danh' : 'có tên', `${f.so_cau} câu`, `${f.so_gui} người gửi`,
+      phu: [f.an_danh ? 'ẩn danh' : 'có tên', f.phan ? PHAN[f.phan] : null, f.cong_nhan ? 'công nhận buổi' : null, f.danh_gia_thv ? 'đánh giá tập huấn viên' : null, `${f.so_cau} câu`, `${f.so_gui} người gửi`,
         f.mo ? 'đang mở' : 'chưa mở', f.han ? 'hạn ' + ngay(f.han) : null].filter(Boolean).join(' · '),
       truoc: icon('phieu'), href: `#tap-huan/${dot}/phieu/${f.id}`
     }))) : rong('Chưa có phiếu nào.'),
@@ -277,21 +300,45 @@ async function manTongHopPhieu(vung, dot, d, f) {
   const soCau = (ds) => { const o = {}; (ds || []).forEach(x => { o[x] = (o[x] || 0) + 1; }); return o; };
   const tb = (ds) => { const s = (ds || []).map(Number).filter(x => !Number.isNaN(x)); return s.length ? s.reduce((a, b) => a + b, 0) / s.length : null; };
 
+  const NHAN_LOAI = Object.assign({}, LOAI_CAU, { nhieu: 'Chọn nhiều đáp án' });
+  // Câu chọn nhiều: tra_loi là mảng các mảng, đếm từng lựa chọn; số câu trả lời là số người.
+  const phang = (c) => c.loai === 'nhieu' ? (c.tra_loi || []).flat() : (c.tra_loi || []);
+  const cauThang = (t.cau || []).filter(c => c.loai === 'thang5');
+  const nhanDau = (c) => c.nhan_thang ? ` (1 = ${c.nhan_thang[0]}, 5 = ${c.nhan_thang[1]})` : '';
+  const theoThv = t.danh_gia_thv && (t.theo_thv || []).length ? [
+    h('div', { class: 'nhan-nhom' }, 'Theo tập huấn viên'),
+    h('div', { class: 'btc-cuon' }, h('table', { class: 'btc-bang' },
+      h('thead', null, h('tr', null, h('th', null, 'Tập huấn viên'), h('th', null, 'Số phiếu'),
+        cauThang.map((c, i) => h('th', { title: c.noi_dung }, 'Câu ' + (i + 1))))),
+      h('tbody', null, t.theo_thv.map(x => h('tr', null,
+        h('td', null, tenDep(x.thv.ho_ten), h('small', null, x.thv.ma)),
+        h('td', null, String(x.so_phieu)),
+        cauThang.map(c => h('td', null, x.trung_binh && x.trung_binh[c.id] !== undefined && x.trung_binh[c.id] !== null ? soVN(x.trung_binh[c.id], 2) : '–'))))))),
+    cauThang.length ? h('p', { class: 'chu-nho', style: 'margin:6px 4px 0' }, cauThang.map((c, i) => `Câu ${i + 1}: ${c.noi_dung}${nhanDau(c)}`).join(' · ')) : null,
+    h('p', { class: 'chu-nho', style: 'margin:6px 4px 14px' }, `${t.khong_thv || 0} phiếu không gắn tập huấn viên.`)
+  ] : t.danh_gia_thv ? h('p', { class: 'chu-nho', style: 'margin:0 4px 14px' }, `Chưa có phiếu gắn tập huấn viên. ${t.khong_thv || 0} phiếu không gắn tập huấn viên.`) : null;
+
   dat(vung,
     thanh('Tổng hợp phiếu', `#tap-huan/${dot}/phieu`, 'Phiếu'),
     h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:14px' }, f.ten, ' · ', d.ma),
     soLieu([{ so: t.so_gui, ten: 'Người đã gửi', lop: 'dung' }]),
     t.an_danh ? h('div', { class: 'bang-tin' }, 'Phiếu ẩn danh: app biết ai đã gửi nhưng không nối được người với câu trả lời, nên không có bảng từng người.') : null,
+    theoThv,
     (t.cau || []).map(c => h('div', { class: 'nhom', style: 'padding:13px 14px' },
       h('p', { style: 'font-weight:600;line-height:1.35' }, c.noi_dung),
-      h('p', { class: 'chu-nho', style: 'margin:4px 0 8px' }, LOAI_CAU[c.loai] || c.loai, ' · ', String((c.tra_loi || []).length), ' câu trả lời'),
+      h('p', { class: 'chu-nho', style: 'margin:4px 0 8px' }, NHAN_LOAI[c.loai] || c.loai, ' · ', String((c.tra_loi || []).length), ' câu trả lời'),
       c.loai === 'thang5' && tb(c.tra_loi) !== null
         ? h('p', null, 'Trung bình ', h('b', null, soVN(tb(c.tra_loi), 2)), ' trên 5')
         : null,
+      c.loai === 'thang5' && c.nhan_thang ? h('p', { class: 'chu-nho' }, '1 = ', c.nhan_thang[0], ' · 5 = ', c.nhan_thang[1]) : null,
       c.loai === 'chu'
         ? h('div', null, (c.tra_loi || []).slice(0, 50).map(x => h('p', { class: 'noi-dung-tb', style: 'margin-top:6px;padding-left:10px;border-left:3px solid var(--be-mat-2)' }, x)))
-        : h('div', null, Object.entries(soCau(c.tra_loi)).sort((a, b) => b[1] - a[1]).map(([k, n]) =>
-            h('p', { class: 'chu-nho' }, k, ': ', h('b', null, String(n))))))),
+        : h('div', null, (() => {
+            const dem = soCau(phang(c));
+            // Câu chọn có sẵn danh sách lựa chọn thì hiện cả lựa chọn chưa ai chọn.
+            const khoa = c.loai !== 'thang5' && Array.isArray(c.lua_chon) ? [...new Set([...c.lua_chon, ...Object.keys(dem)])] : Object.keys(dem).sort((a, b) => dem[b] - dem[a]);
+            return khoa.map(k => h('p', { class: 'chu-nho' }, k, ': ', h('b', null, String(dem[k] || 0))));
+          })()))),
     !t.an_danh && (t.ds || []).length ? [h('div', { class: 'nhan-nhom' }, 'Từng người'),
       h('div', { class: 'nhom' }, t.ds.map(x => dong({ tieu: x.ho_ten || 'Không rõ', phu: [x.ma, ngayGio(x.luc)].filter(Boolean).join(' · '), muiTen: false })))] : null);
 }

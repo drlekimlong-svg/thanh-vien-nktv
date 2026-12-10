@@ -4,7 +4,7 @@ import { h, dat, dong, nhom, bieuTuong, moSheet, thu, gio, ngayGio, ngay, namHoc
 import { nutGiaoDien } from './nut-giao-dien.js';
 import { chuHat } from './chu-hat.js';
 import { veNoiDung } from './noi-dung-tb.js';
-import { suKienBuoi, nhanDon } from './v-lich.js';
+import { suKienBuoi, nhanDon, suKienBuoiCT, gioCT, daDiemDanhCT, duocDiemDanhCT } from './v-lich.js';
 import { taoMa, BUOC } from './ma-dong.js';
 import { khoiKhaoSat } from './v-khaosat.js';
 import { khoiViecCuaToi } from './v-viec.js';
@@ -120,7 +120,7 @@ function loiChao(toi, pha) {
 export async function manHomNay(vung) {
   const nam = namHoc();
   const pha = giaiDoan(), ngayMua = ngayLe();
-  const [buoi, tb, doc, bai, khaoSat, the24, donToi, viecToi, bienBan, san] = await Promise.all([
+  const [buoi, tb, doc, bai, khaoSat, the24, donToi, viecToi, bienBan, san, buoiCT] = await Promise.all([
     S.db.dsBuoi(new Date(Date.now() - 6 * 3600e3).toISOString()),
     S.db.dsThongBao(), S.db.daDoc(S.toi.id), S.db.baiCuaToi().catch(() => []), khoiKhaoSat(),
     // Lịch 24 ô tới Giáng sinh và Lịch Tết 10 ô: chỉ nạp trong mùa Giáng sinh, Tết; lich-24-o.js tự quyết hiện hay không.
@@ -131,7 +131,9 @@ export async function manHomNay(vung) {
     // Nhắc nhà trực chốt biên bản (migration 0034); lỗi thì bỏ qua.
     S.toi.loai === 'hoc_vien' || !S.toi.nha ? null : S.db.dsBienBan(new Date(Date.now() - 4 * 864e5).toISOString(), new Date().toISOString()).catch(() => null),
     // Mã phòng App sinh hoạt, Đấu trường (migration 0035); lỗi hoặc chưa có phòng thì không hiện hai nút.
-    S.db.phongSanSinhHoat().catch(() => null)
+    S.db.phongSanSinhHoat().catch(() => null),
+    // Buổi của chương trình (đợt tập huấn, workshop; migration 0039) trong 30 giờ tới; lỗi thì bỏ qua.
+    S.toi.loai === 'hoc_vien' ? [] : S.db.buoiChuongTrinh(new Date(Date.now() - 6 * 3600e3).toISOString(), new Date(Date.now() + 30 * 3600e3).toISOString()).catch(() => [])
   ]);
   const canBB = (bienBan || []).filter(r => r.viet_duoc && r.trang_thai !== 'chot' && r.nhom_truc === S.toi.nha)[0];
   const toi = buoi[0];
@@ -175,6 +177,24 @@ export async function manHomNay(vung) {
     coQuet ? h('a', { class: 'nut' + (ganBuoiToi ? ' phu' : ''), href: '#quan-ly/buoi/' + toi.id }, bieuTuong('quet'), 'Quét điểm danh') : null
   ].filter(Boolean) : [];
 
+  // Buổi của chương trình: cùng danh sách buổi sắp tới, có nhãn chương trình; không tính điểm nhóm, chỉ ghi nhận để xét danh hiệu.
+  const theCT = (b) => {
+    const nay = Date.now(), batDau = new Date(b.bat_dau).getTime(), ketThuc = b.ket_thuc ? new Date(b.ket_thuc).getTime() : batDau + 3 * 3600e3;
+    const dangDienRa = nay >= batDau - 15 * 60e3 && nay <= ketThuc;
+    const canMa = dangDienRa && !b.dong && (!b.toi_vao || (b.ra_sau_phut !== null && b.ra_sau_phut !== undefined && !b.toi_ra));
+    const nut = [
+      canMa ? h('button', { class: 'nut', type: 'button', onclick: moMaCuaToi }, bieuTuong('qr'), 'Mở mã điểm danh') : null,
+      duocDiemDanhCT(b) ? h('a', { class: 'nut' + (canMa ? ' phu' : ''), href: `#tap-huan/${b.dot_id}/buoi/${b.id}` }, bieuTuong('quet'), 'Điểm danh buổi này') : null
+    ].filter(Boolean);
+    return h('div', null,
+      dong({ tieu: b.ten, phu: [h('div', null, gioCT(b) + (b.dia_diem ? ' · ' + b.dia_diem : '')), h('div', null, 'Không tính điểm nhóm')],
+        sau: h('span', { class: 'the-nhan' }, b.dot_ma), onclick: () => suKienBuoiCT(b) }),
+      b.toi_vao || nut.length ? h('div', { style: 'padding:0 16px 14px' },
+        b.toi_vao ? h('div', { style: 'margin-bottom:' + (nut.length ? '10px' : '0') }, h('span', { class: 'the-nhan dung' }, daDiemDanhCT(b))) : null,
+        nut.length ? h('div', { class: 'hang-nut' }, nut) : null) : null);
+  };
+  const khoiCT = buoiCT.length ? nhom('Chương trình tập huấn, workshop', buoiCT.map(theCT)) : null;
+
   dat(vung,
     h('section', { class: 'hero-hom-nay co-linh-vat' },
       // Mùa lễ: tuyết và dây đèn là con đầu tiên, không nhận chạm, nên nằm dưới mọi chữ và nút.
@@ -207,6 +227,7 @@ export async function manHomNay(vung) {
       nutBuoi.length ? h('div', { class: 'nut-buoi' + (nutBuoi.length === 2 ? ' hai' : '') }, nutBuoi) : null,
       lienKet)
       : h('div', { class: 'the-buoi' }, h('div', { class: 'chi-tiet' }, 'Chưa có buổi sinh hoạt nào sắp tới.')),
+    khoiCT,
     // Bốn việc hay dùng nằm cố định một chỗ. Khi thẻ buổi đã có nút "Mở mã điểm danh", ô đầu đổi thành Lịch (anh Long 22/11/2026).
     h('div', { class: 'luoi-nhanh' },
       ganBuoiToi ? oNhanh('Lịch', 'lich', '#lich') : oNhanh('Mã điểm\u00a0danh', 'qr', moMaCuaToi),

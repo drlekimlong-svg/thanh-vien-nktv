@@ -18,6 +18,7 @@ import { manBaiGiay, manQlBaiGiay } from './v-baigiay.js';
 import { manKhaoSat } from './v-khaosat.js';
 import { manLichTuan } from './v-lichtuan.js';
 import { manDieuPhoi } from './v-dieuphoi.js';
+import { manTapHuanVien } from './v-taphuanvien.js';
 import { tuyenViec, manLichBan } from './v-viec.js';
 import { nutGiaoDien, apGiaoDienDaLuu } from './nut-giao-dien.js';
 import { apMuaLe } from './mua-le.js';
@@ -37,7 +38,7 @@ const TAB = [
   { id: 'lich', ten: 'Lịch', icon: 'lich' },
   { id: 'post-test', ten: 'Bài làm', icon: 'test', cung: ['gui-bai'] },
   { id: 'ho-so', ten: 'Hồ sơ', icon: 'ho_so' },
-  { id: 'quan-ly', ten: 'Công cụ', icon: 'quan_ly', dk: coCongCu, cung: ['tap-huan', 'tuyen-quan', 'lich-tuan', 'dieu-phoi', 'viec', 'lich-ban'] }
+  { id: 'quan-ly', ten: 'Công cụ', icon: 'quan_ly', dk: coCongCu, cung: ['tap-huan', 'tap-huan-vien', 'tuyen-quan', 'lich-tuan', 'dieu-phoi', 'viec', 'lich-ban'] }
 ];
 // Học viên các đợt tập huấn dùng bộ tab riêng: không có lịch CLB, post-test, quản lý.
 const TAB_HV = [
@@ -84,6 +85,7 @@ async function tuyen() {
     else if (tab === 'khao-sat') await manKhaoSat(vung, con);
     else if (tab === 'lich-tuan') await manLichTuan(vung);
     else if (tab === 'dieu-phoi') await manDieuPhoi(vung, con);
+    else if (tab === 'tap-huan-vien') await manTapHuanVien(vung, con);
     else if (tab === 'viec') await tuyenViec(vung, con);
     else if (tab === 'lich-ban') await manLichBan(vung, con);
     else if (tab === 'tuyen-quan') await manTuyenQuan(vung, con);

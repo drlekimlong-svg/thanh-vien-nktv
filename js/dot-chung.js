@@ -18,7 +18,7 @@ export const MUC = {
 };
 export const LOAI_YC = { thac_mac: 'Thắc mắc', phan_hoi: 'Phản hồi', van_de: 'Vấn đề cần giúp' };
 export const TT_YC = { moi: ['Mới', 'vang'], dang_xem: ['Đang xem', 'tre'], xong: ['Đã xong', 'dung'] };
-export const LOAI_CAU = { thang5: 'Thang 1 đến 5', chon: 'Chọn một đáp án', chu: 'Viết chữ' };
+export const LOAI_CAU = { thang5: 'Thang 1 đến 5', chon: 'Chọn một đáp án', nhieu: 'Chọn nhiều đáp án', chu: 'Viết chữ' };
 
 export const icon = (t) => h('div', { class: 'bieu-tuong' }, bieuTuong(t));
 export const thanh = (tieu, href = '#tap-huan', nhan = 'Tập huấn', phai = null) =>
@@ -103,7 +103,9 @@ export function oTrenVe(buoi) {
     const nhan = g.phan && g.phan !== 'khac' ? PHAN[g.phan].replace(/ /g, ' ') : g.ten;
     // moc: con dấu riêng của đúng buổi học viên đã dự (migration 0036). Ô trên vé gộp các buổi
     // cùng nhóm ca, nên phải lấy theo buổi đã điểm danh chứ không lấy buổi đầu nhóm.
-    return { khoa: g.khoa, so: i + 1, nhan, da: da ? da.toi_vao : null, buoi_id: da ? da.id : null, moc: da ? da.moc : null };
+    // Có phiếu bắt buộc mà chưa gửi (toi_cho_phieu) thì ô ghi "Chờ phiếu", chưa đóng mộc; thiếu cờ thì coi như đã công nhận.
+    const dau = !!da && da.toi_cong_nhan !== false && !da.toi_cho_phieu;
+    return { khoa: g.khoa, so: i + 1, nhan, da: da ? da.toi_vao : null, dau, cho: !!da && !dau, buoi_id: da ? da.id : null, moc: da ? da.moc : null };
   });
 }
 
@@ -145,7 +147,7 @@ export function veDiemDanh(d, buoi, nguoi, { xemThu = false } = {}) {
   const nd = nhanDien(d);
   const o = oTrenVe(buoi);
   const dong = (nhan, gt) => h('div', { class: 've-dong' }, h('span', { class: 've-nhan' }, nhan), h('span', { class: 've-gt' }, gt || '—'));
-  return h('div', { class: 've', style: kieuMau(nd), role: 'group', 'aria-label': `Vé điểm danh ${d.ten}: ${o.filter(x => x.da).length}/${o.length} buổi đã có mộc` },
+  return h('div', { class: 've', style: kieuMau(nd), role: 'group', 'aria-label': `Vé điểm danh ${d.ten}: ${o.filter(x => x.dau).length}/${o.length} buổi đã có mộc` },
     nd.ve ? h('img', { class: 've-nen', src: nd.ve, alt: '' }) : h('div', { class: 've-nen ve-nen-mau' }, h('span', null, giuNam(d.ten))),
     h('div', { class: 've-dau' }),
     h('div', { class: 've-xe', 'aria-hidden': 'true' }),
@@ -153,16 +155,16 @@ export function veDiemDanh(d, buoi, nguoi, { xemThu = false } = {}) {
       h('div', { class: 've-the' },
         dong('Họ tên', nguoi.ho_ten), dong('Lớp', nguoi.lop), dong('MSSV', nguoi.mssv), dong('Mã học viên', nguoi.ma)),
       o.length ? h('div', { class: 've-o-hang' }, o.map(x => {
-        const dap = x.da && !xemThu && mocMoi(x.buoi_id);
+        const dap = x.dau && !xemThu && mocMoi(x.buoi_id);
         const anhMoc = x.moc || nd.moc;   // con dấu riêng của buổi thắng con dấu chung của đợt
-        const moc = !x.da ? null
+        const moc = !x.dau ? null
           : anhMoc ? h('img', { class: 've-moc' + (dap ? ' dap' : ''), src: anhMoc, alt: '' })
           : h('div', { class: 've-moc' + (dap ? ' dap' : '') }, mocMacDinh(x.da));
         if (moc) moc.style.setProperty('--xoay', (((x.so * 37) % 25) - 12) + 'deg');
-        return h('div', { class: 've-o' + (x.da ? ' da' : '') },
+        return h('div', { class: 've-o' + (x.dau ? ' da' : '') },
           h('div', { class: 've-o-khung' }, moc),
           h('div', { class: 've-o-so' }, `Buổi ${x.so}`),
           h('div', { class: 've-o-nhan' }, x.nhan),
-          h('div', { class: 've-o-ngay' }, x.da ? ngayMoc(x.da) : 'Chưa điểm danh'));
+          h('div', { class: 've-o-ngay' }, x.dau ? ngayMoc(x.da) : x.cho ? 'Chờ phiếu' : 'Chưa điểm danh'));
       })) : h('div', { class: 've-trong' }, 'Khóa này chưa có lịch, ô đóng mộc sẽ hiện khi Ban tổ chức thêm buổi.')));
 }

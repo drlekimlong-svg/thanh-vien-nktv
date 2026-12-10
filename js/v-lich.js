@@ -66,16 +66,46 @@ export async function suKienBuoi(b, sauKhi) {
   await ve();
 }
 
+/* Buổi của chương trình (đợt tập huấn, workshop; migration 0039): hiện xen với buổi CLB, chỉ đọc, không xin nghỉ, không tính điểm nhóm. */
+const PHAN_CT = { ly_thuyet: 'Lý thuyết', thuc_hanh: 'Thực hành', luong_gia: 'Lượng giá', khac: 'Khác' };
+export const gioCT = (b) => gio(b.bat_dau) + (b.ket_thuc ? ' – ' + gio(b.ket_thuc) : '');
+export const daDiemDanhCT = (b) => b.toi_vao ? 'Đã điểm danh ' + gio(b.toi_vao) + (b.toi_ra ? ' · ra ' + gio(b.toi_ra) : '') : null;
+export const duocDiemDanhCT = (b) => (b.toi_vai || []).some(v => v === 'truong_ban' || v === 'thu_ky');
+export function suKienBuoiCT(b) {
+  const daBatDau = new Date(b.bat_dau) <= new Date();
+  moSheet({
+    tieuDe: 'Buổi của chương trình',
+    noiDung: h('div', null,
+      h('h2', { style: 'font-size:1.375rem;font-weight:700;letter-spacing:-0.018em;line-height:1.2;margin-bottom:4px' }, b.ten),
+      h('p', { style: 'color:var(--chu-2);margin-bottom:14px' }, ngayGio(b.bat_dau), b.ket_thuc ? ' – ' + gio(b.ket_thuc) : ''),
+      nhom(null,
+        dong({ tieu: b.dot_ten, phu: 'Chương trình · ' + b.dot_ma }),
+        b.phan ? dong({ tieu: PHAN_CT[b.phan] || b.phan, phu: 'Phần' }) : null,
+        b.dia_diem ? dong({ tieu: b.dia_diem, phu: 'Địa điểm' }) : null,
+        daBatDau || b.toi_vao ? dong({ tieu: daDiemDanhCT(b) || 'Chưa điểm danh', phu: 'Điểm danh của tôi' }) : null,
+        duocDiemDanhCT(b) ? dong({ tieu: 'Điểm danh buổi này', phu: 'Bạn là ' + (b.toi_vai.includes('truong_ban') ? 'trưởng ban' : 'thư ký') + ' của chương trình', href: `#tap-huan/${b.dot_id}/buoi/${b.id}` }) : null),
+      b.noi_dung ? h('div', { class: 'nhom', style: 'padding:12px 16px' }, veNoiDung(b.noi_dung)) : null,
+      h('p', { class: 'chu-nho', style: 'margin-top:12px' }, 'Không tính điểm nhóm, không tính chuyên cần. Việc tham gia được ghi nhận để xét danh hiệu cuối năm.'))
+  });
+}
+
 export async function manLich(vung) {
   const nam = namHoc();
-  const [ds, don] = await Promise.all([S.db.dsBuoi(nam.tu, nam.den), taiDon()]);
+  const [ds0, don, ct] = await Promise.all([S.db.dsBuoi(nam.tu, nam.den), taiDon(), S.db.buoiChuongTrinh(nam.tu, nam.den).catch(() => [])]);
+  const ds = ds0.concat(ct).sort((a, b) => new Date(a.bat_dau) - new Date(b.bat_dau));
   const nay = Date.now();
   const sap = ds.filter(b => new Date(b.bat_dau).getTime() >= nay - 3 * 3600e3);
   const qua = ds.filter(b => new Date(b.bat_dau).getTime() < nay - 3 * 3600e3).reverse();
   const cc = await S.db.chuyenCan(S.toi.id, nam.tu, nam.den).catch(() => null);
   const mapDon = new Map(don.map(d => [d.buoi_id, d]));
   const lai = () => manLich(vung);
-  const hang = (b) => dong({
+  const hangCT = (b) => {
+    const e = dong({ truoc: dauNgay(b.bat_dau), tieu: b.ten, phu: gioCT(b) + (b.dia_diem ? ' · ' + b.dia_diem : '') + (b.toi_vao ? ' · ' + daDiemDanhCT(b) : ''),
+      sau: h('span', { class: 'the-nhan' }, b.dot_ma), onclick: () => suKienBuoiCT(b) });
+    e.style.background = 'color-mix(in srgb, var(--chinh) 6%, transparent)';
+    return e;
+  };
+  const hang = (b) => b.dot_id ? hangCT(b) : dong({
     truoc: dauNgay(b.bat_dau), tieu: b.ten, phu: gio(b.bat_dau) + (b.dia_diem ? ' · ' + b.dia_diem : '') + (b.nhom_truc ? ' · Trực: ' + b.nhom_truc : ''),
     sau: mapDon.has(b.id) ? nhanDon(mapDon.get(b.id)) : null, onclick: () => suKienBuoi(b, lai)
   });

@@ -4,7 +4,7 @@
 import { S } from './state.js';
 import {
   h, dat, dong, nhom, moSheet, thu, toast, bieuTuong, gio, ngay, ngayGio, soLieu, rong,
-  oNhap, oChon, oBat, xacNhan, taiCSV, boDau, giaTriNgay, giaTriGio, tuNhap, dauNgay, moTaTV
+  oNhap, oChon, oBat, xacNhan, taiCSV, boDau, giaTriNgay, giaTriGio, tuNhap, dauNgay, moTaTV, tenDep
 } from './ui.js';
 import { manMotBuoi } from './v-quanly.js';
 import { manCauHoi, docMucChecklist, vietMucChecklist, soMucChecklist, moChecklist, hangTaiLieu } from './v-tronggio.js';
@@ -40,6 +40,9 @@ export async function tuyenTapHuan(vung, con) {
   if (a && b === 'phieu') return manPhieuDot(vung, a, c);
   if (a && b === 'tieu-chi') return manTieuChiDot(vung, a);
   if (a && b === 'ket-qua') return manKetQuaDot(vung, a);
+  if (a && b === 'ghep') return manGhepThv(vung, a, c);
+  if (a && b === 'thv') return manThvDot(vung, a);
+  if (a && b === 'pretest') return manPretestDot(vung, a);
   if (a) return manMotDot(vung, a);
   return manTapHuan(vung);
 }
@@ -62,6 +65,170 @@ export async function manTapHuan(vung) {
     S.toi.la_quan_tri ? h('button', { class: 'nut day', type: 'button', style: 'margin-bottom:22px', onclick: () => suaDot(null, lai) }, 'Tạo đợt mới') : null,
     ds.length ? [nhomTT('mo'), nhomTT('soan'), nhomTT('ket_thuc')]
       : rong(S.toi.la_quan_tri ? 'Chưa có đợt nào. Tạo đợt rồi phân vai Ban tổ chức, sau đó thư ký nạp danh sách học viên.' : 'Chưa có đợt nào bạn tham gia tổ chức.'));
+}
+
+/* ---------- Ghép tập huấn viên, tập huấn viên, pretest (đặc tả gói A mục 3.3) ---------- */
+const chanDot = (vung, tieu, dot, ma, chu) => dat(vung, thanh(tieu, '#tap-huan/' + dot, ma || 'Đợt'), rong(chu));
+const NGUON_THV = { tu_chon: 'tự đăng ký', quet: 'học viên quét', btc: 'Ban tổ chức ghép' };
+const QUA_TAI = 5; // một tập huấn viên nhận quá số này thì tô cảnh báo
+
+async function manGhepThv(vung, dot, buoiId) {
+  const d = (await S.db.dsDot()).find(x => x.id === dot);
+  if (!d) return dat(vung, thanh('Ghép tập huấn viên', '#tap-huan'), rong('Không tìm thấy đợt này.'));
+  if (!laDiemDanh(dot)) return chanDot(vung, 'Ghép tập huấn viên', dot, d.ma, 'Chỉ trưởng ban, thư ký, người phụ trách điểm danh và quản trị xem được mục này.');
+  const dsBuoi = (await S.db.dsBuoiDot(dot).catch(() => [])).filter(b => b.phan === 'thuc_hanh')
+    .sort((x, y) => new Date(x.bat_dau) - new Date(y.bat_dau));
+  const b = dsBuoi.find(x => x.id === buoiId);
+  if (!b) return dat(vung,
+    thanh('Ghép tập huấn viên', '#tap-huan/' + dot, d.ma),
+    h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:14px' }, d.ten),
+    dsBuoi.length ? nhom('Chọn buổi thực hành', dsBuoi.map(x => dong({ tieu: x.ten, phu: ngayGio(x.bat_dau), href: `#tap-huan/${dot}/ghep/${x.id}` })))
+      : rong('Đợt chưa có buổi thực hành nào.'));
+
+  const g = await S.db.dsGhepBuoi(b.id);
+  const lai = () => manGhepThv(vung, dot, b.id);
+  if (!g) return chanDot(vung, 'Ghép tập huấn viên', dot, d.ma, 'Không đọc được bảng ghép của buổi này.');
+  const hvs = g.hoc_vien || [], thvs = (g.thv || []).slice().sort((x, y) => y.so_hv - x.so_hv || x.ho_ten.localeCompare(y.ho_ten, 'vi'));
+  const daGhep = hvs.filter(x => x.thv).length, daPre = hvs.filter(x => x.co_pretest).length;
+
+  const ghepTay = async (x) => {
+    const tat = (await S.db.dsThanhVienPhanVai(dot).catch(() => [])).filter(t => t.hoat_dong !== false);
+    const chon = async (t) => {
+      if (await thu(() => S.db.ghepTayThv(b.id, x.id, t.id), 'Đã ghép với ' + tenDep(t.ho_ten))) { s.dong(); lai(); }
+    };
+    const hang = (t, phu) => dong({ tieu: tenDep(t.ho_ten), phu, onclick: () => chon(t), muiTen: false });
+    const vungTim = h('div');
+    const veTim = (k) => {
+      const q = boDau(k);
+      const kq = q ? tat.filter(t => boDau(t.ho_ten + ' ' + (t.ma || '') + ' ' + (t.nha || '')).includes(q)).slice(0, 30) : [];
+      dat(vungTim, q ? (kq.length ? h('div', { class: 'nhom btc-ds-chon' }, kq.map(t => hang(t, [t.ma, moTaTV(t)].filter(Boolean).join(' · '))))
+        : h('p', { class: 'chu-nho' }, 'Không có ai khớp.')) : null);
+    };
+    const s = moSheet({
+      tieuDe: 'Ghép ' + tenDep(x.ho_ten),
+      noiDung: h('div', null,
+        thvs.length ? nhom('Đã có trong buổi này', thvs.map(t => hang(t, `${t.ma} · ${t.so_hv} học viên`))) : null,
+        h('div', { class: 'nhan-nhom' }, 'Tìm trong cả danh sách thành viên'),
+        h('input', { class: 'tim', type: 'search', placeholder: 'Tìm tên, mã, nhà…', 'aria-label': 'Tìm tập huấn viên', oninput: (e) => veTim(e.target.value) }),
+        vungTim)
+    });
+  };
+
+  dat(vung,
+    thanh('Ghép tập huấn viên', `#tap-huan/${dot}/ghep`, 'Buổi', h('button', { class: 'nut-lui', type: 'button', onclick: lai }, 'Tải lại')),
+    h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:14px' }, b.ten, ' · ', ngayGio(b.bat_dau)),
+    soLieu([
+      { so: hvs.length, ten: 'Đã điểm danh' },
+      { so: daGhep, ten: 'Đã ghép', lop: 'dung' },
+      { so: daPre, ten: 'Đã pretest', lop: 'dung' }
+    ]),
+    hvs.length - daGhep ? h('div', { class: 'bang-tin' }, `${hvs.length - daGhep} học viên chưa ghép, xếp lên đầu danh sách.`) : null,
+    thvs.length ? nhom('Tập huấn viên trong buổi', thvs.map(t => dong({
+      tieu: tenDep(t.ho_ten), phu: t.ma,
+      sau: h('span', { class: 'the-nhan ' + (t.so_hv > QUA_TAI ? 'vang' : t.so_hv ? 'dung' : 'tre') },
+        t.so_hv > QUA_TAI ? `${t.so_hv} học viên, quá ${QUA_TAI}` : `${t.so_hv} học viên`),
+      muiTen: false
+    }))) : null,
+    hvs.length ? nhom('Học viên', hvs.slice().sort((x, y) => (x.thv ? 1 : 0) - (y.thv ? 1 : 0) || x.ho_ten.localeCompare(y.ho_ten, 'vi')).map(x => dong({
+      tieu: x.ho_ten,
+      phu: [x.ma, 'vào ' + gio(x.vao), x.thv ? `TV: ${tenDep(x.thv.ho_ten)} (${NGUON_GHEP[x.thv.cach] || x.thv.cach})` : 'chưa ghép', x.co_pretest ? 'đã pretest' : 'chưa pretest'].join(' · '),
+      sau: h('div', { class: 'btc-sau' },
+        h('button', { class: 'vien', type: 'button', onclick: () => ghepTay(x) }, x.thv ? 'Đổi' : 'Ghép tay'),
+        x.thv ? h('button', { class: 'vien', type: 'button', onclick: async () => {
+          if (!await xacNhan({ tieuDe: 'Gỡ ghép?', chu: `${x.ho_ten} sẽ chưa có tập huấn viên trong buổi này.`, nut: 'Gỡ', nguy: true })) return;
+          if (await thu(() => S.db.ghepTayThv(b.id, x.id, null), 'Đã gỡ ghép')) lai();
+        } }, 'Gỡ') : null),
+      muiTen: false
+    }))) : rong('Chưa có học viên nào điểm danh buổi này. Bấm Tải lại khi buổi bắt đầu.'));
+}
+const NGUON_GHEP = { quet: 'quét mã', btc: 'Ban tổ chức ghép' };
+
+async function manThvDot(vung, dot) {
+  const d = (await S.db.dsDot()).find(x => x.id === dot);
+  if (!d) return dat(vung, thanh('Tập huấn viên', '#tap-huan'), rong('Không tìm thấy đợt này.'));
+  if (!laBtcQuanLy(dot)) return chanDot(vung, 'Tập huấn viên', dot, d.ma, 'Chỉ trưởng ban, thư ký của đợt và quản trị xem được mục này.');
+  const [ds, pt] = await Promise.all([S.db.dsTapHuanVienDot(dot).catch(() => []), S.db.dsPhanTuDot(dot).catch(() => [])]);
+  dat(vung,
+    thanh('Tập huấn viên', '#tap-huan/' + dot, d.ma),
+    h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:14px' }, d.ten),
+    ds.length ? nhom(`${ds.length} tập huấn viên`, ds.slice().sort((x, y) => y.so_hv - x.so_hv).map(t => dong({
+      tieu: tenDep(t.ho_ten),
+      phu: [t.ma, moTaTV(t), NGUON_THV[t.nguon] || t.nguon, `${t.so_buoi} buổi`, `${t.so_hv} học viên`, `${t.so_pretest} pretest`].filter(Boolean).join(' · '),
+      sau: t.so_hv > QUA_TAI ? h('span', { class: 'the-nhan vang' }, 'Quá ' + QUA_TAI) : null, muiTen: false
+    }))) : rong('Chưa có tập huấn viên nào. Thành viên tự đăng ký ở Công cụ, hoặc học viên quét mã trong buổi thực hành.'),
+    h('div', { class: 'nhan-nhom' }, 'Tự phản tư sau buổi'),
+    pt.length ? pt.map(x => h('div', { class: 'nhom btc-khoi' },
+      h('b', null, tenDep(x.thv.ho_ten), ' · ', x.buoi.ten, ' · ', ngayGio(x.luc)),
+      x.lam_tot ? h('p', null, h('b', null, 'Làm tốt: '), x.lam_tot) : null,
+      x.se_doi ? h('p', null, h('b', null, 'Sẽ đổi: '), x.se_doi) : null,
+      x.can_de_y ? h('p', null, h('b', null, 'Cần để ý: '), x.can_de_y) : null))
+      : rong('Chưa có tập huấn viên nào gửi phản tư.'));
+}
+
+async function manPretestDot(vung, dot) {
+  const d = (await S.db.dsDot()).find(x => x.id === dot);
+  if (!d) return dat(vung, thanh('Pretest', '#tap-huan'), rong('Không tìm thấy đợt này.'));
+  if (!laBtcQuanLy(dot)) return chanDot(vung, 'Pretest', dot, d.ma, 'Chỉ trưởng ban, thư ký của đợt và quản trị xem được mục này.');
+  const [cks, ds] = await Promise.all([S.db.dsChecklistDot(dot).catch(() => []), S.db.dsPretestDot(dot).catch(() => [])]);
+  const lai = () => manPretestDot(vung, dot);
+  const dsCk = cks.slice().sort((x, y) => (x.thu_tu || 0) - (y.thu_tu || 0));
+  const cd = (d.cai_dat && d.cai_dat.pretest) || {};
+  let ckId = cd.checklist_id || '';
+  const bo = new Set(cd.bo_nhom || []);
+  const ckNay = () => dsCk.find(c => c.id === ckId) || dsCk[0];
+
+  const vungNhom = h('div');
+  const veNhom = () => {
+    const c = ckNay();
+    dat(vungNhom, c && (c.muc || []).length
+      ? h('div', { class: 'nhom' }, c.muc.map(gr => oBat(`${gr.ten} (${(gr.muc || []).length} mục): không chấm`,
+        { checked: bo.has(gr.ten), onchange: (e) => { if (e.target.checked) bo.add(gr.ten); else bo.delete(gr.ten); } })))
+      : h('p', { class: 'bang-tin' }, 'Đợt chưa có checklist. Soạn checklist ở mục Checklist của đợt rồi quay lại.'));
+  };
+  const fo = h('div', null,
+    h('div', { class: 'nhom' },
+      oChon('Checklist dùng để chấm', [['', 'Checklist đầu tiên của đợt'], ...dsCk.map(c => [c.id, c.ten])], ckId,
+        { name: 'ck', onchange: (e) => { ckId = e.target.value; bo.clear(); veNhom(); } })),
+    h('div', { class: 'nhan-nhom' }, 'Nhóm không chấm trong pretest'),
+    vungNhom,
+    h('div', { class: 'nhom' },
+      oNhap('Danh sách phim (mỗi dòng một tên)', { the: 'textarea', name: 'phim', rows: 4, value: (cd.phim || []).join('\n') }),
+      oNhap('Hướng dẫn cho tập huấn viên (để trống thì dùng câu mặc định)', { the: 'textarea', name: 'hd', rows: 4, value: cd.huong_dan || '' })),
+    h('button', { class: 'nut day', type: 'button', style: 'margin-bottom:22px', onclick: async () => {
+      const p = { checklist_id: ckId, bo_nhom: [...bo],
+        phim: fo.querySelector('[name=phim]').value.split('\n').map(x => x.trim()).filter(Boolean), huong_dan: fo.querySelector('[name=hd]').value.trim() };
+      await thu(() => S.db.datCaiDatDot(dot, { pretest: p }), 'Đã lưu cài đặt pretest');
+    } }, 'Lưu cài đặt'));
+  veNhom();
+
+  const xuat = () => {
+    const cot = new Map(); // khóa "nhóm.mục" -> tên cột, lấy theo từng pretest vì mỗi bài lưu bản checklist lúc chấm
+    ds.forEach(p => (p.muc || []).forEach((gr, gi) => (gr.muc || []).forEach((m, mi) => { const k = gi + '.' + mi; if (!cot.has(k)) cot.set(k, gr.ten + ' › ' + m); })));
+    const khoa = [...cot.keys()].sort((a, c) => { const [a1, a2] = a.split('.').map(Number), [c1, c2] = c.split('.').map(Number); return a1 - c1 || a2 - c2; });
+    taiCSV(`pretest-${d.ma}.csv`, [
+      ['Mã học viên', 'Họ và tên', 'Tập huấn viên', 'Buổi', 'Phim', 'Ghi chú', 'Đúng', 'Tổng mục', ...khoa.map(k => cot.get(k))],
+      ...ds.map(p => [p.hoc_vien.ma, p.hoc_vien.ho_ten, p.thv ? p.thv.ho_ten : '', p.buoi ? p.buoi.ten : '', p.phim || '', p.ghi_chu || '', p.dung, p.tong,
+        ...khoa.map(k => (p.ket_qua || {})[k] || 'bo')])]);
+  };
+
+  dat(vung,
+    thanh('Pretest', '#tap-huan/' + dot, d.ma),
+    h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:14px' }, d.ten),
+    h('div', { class: 'nhan-nhom' }, 'Cài đặt'),
+    fo,
+    h('div', { class: 'nhan-nhom' }, `Kết quả (${ds.length})`),
+    ds.length ? [
+      h('div', { class: 'hang-nut', style: 'margin-bottom:12px' }, h('button', { class: 'nut phu', type: 'button', onclick: xuat }, 'Xuất CSV')),
+      h('div', { class: 'nhom' }, ds.map(p => dong({
+        tieu: p.hoc_vien.ho_ten,
+        phu: [p.hoc_vien.ma, p.thv ? 'TV ' + tenDep(p.thv.ho_ten) : null, p.buoi ? p.buoi.ten : null, p.phim].filter(Boolean).join(' · '),
+        sau: h('div', { class: 'btc-sau' }, h('b', null, `${p.dung}/${p.tong}`),
+          h('button', { class: 'vien', type: 'button', onclick: async () => {
+            if (!await xacNhan({ tieuDe: 'Xóa pretest của ' + p.hoc_vien.ho_ten + '?', chu: 'Kết quả chấm này mất, không khôi phục được. Tập huấn viên chấm lại được.', nut: 'Xóa', nguy: true })) return;
+            if (await thu(() => S.db.xoaPretest(p.id), 'Đã xóa pretest')) lai();
+          } }, 'Xóa')),
+        muiTen: false
+      })))] : rong('Chưa có pretest nào.'));
 }
 
 /* ---------- Tạo, sửa đợt ---------- */
@@ -169,6 +336,10 @@ async function manMotDot(vung, id) {
       laGiangVien(id) ? dong({ tieu: 'Tài liệu', phu: 'Đường dẫn Drive, mở theo giờ hoặc sau khi điểm danh', truoc: icon('test'), href: `#tap-huan/${id}/tai-lieu` }) : null,
       laGiangVien(id) ? dong({ tieu: 'Checklist', phu: 'Học viên tick trong giờ, in ra PDF được', truoc: icon('phieu'), href: `#tap-huan/${id}/checklist` }) : null,
       ql ? dong({ tieu: 'Thông báo của đợt', phu: 'Chỉ học viên trong đợt và Ban tổ chức thấy', truoc: icon('chuong'), href: `#tap-huan/${id}/thong-bao` }) : null),
+    laDiemDanh(id) ? nhom('Thực hành',
+      dong({ tieu: 'Ghép tập huấn viên', phu: 'Theo dõi ai đã ghép, ghép tay, gỡ ghép trong buổi thực hành', truoc: icon('nguoi'), href: `#tap-huan/${id}/ghep` }),
+      ql ? dong({ tieu: 'Tập huấn viên', phu: 'Danh sách, nguồn ghép, tự phản tư sau buổi', truoc: icon('nguoi'), href: `#tap-huan/${id}/thv` }) : null,
+      ql ? dong({ tieu: 'Pretest', phu: 'Cài đặt checklist, bảng kết quả, xuất CSV', truoc: icon('test'), href: `#tap-huan/${id}/pretest` }) : null) : null,
     nhom('Sau buổi',
       dong({ tieu: 'Phản hồi và thắc mắc', phu: 'Học viên gửi chữ, không đính tệp', truoc: icon('don'), href: `#tap-huan/${id}/yeu-cau` }),
       ql ? dong({ tieu: 'Bài thi và điểm', phu: 'Thi trên máy CLB, ở đây chỉ nhập điểm', truoc: icon('bieu_do'), href: `#tap-huan/${id}/bai-thi` }) : null,

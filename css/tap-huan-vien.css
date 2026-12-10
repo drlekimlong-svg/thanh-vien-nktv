@@ -1,0 +1,63 @@
+/* Công cụ › Tập huấn viên (js/v-taphuanvien.js). Màu chỉ qua biến của nhan-dien.css nên nền sáng và chế độ tối đều đúng. */
+.th-tieu { font-size: 1.375rem; font-weight: 700; letter-spacing: -0.018em; line-height: 1.2; margin: 4px 0 4px; overflow-wrap: anywhere; }
+.th-gioi-thieu { color: var(--chu-2); font-size: 0.9375rem; line-height: 1.45; margin: 0 0 14px; }
+.th-nut-ma { margin: 0 0 22px; }
+.th-ghi-chu { margin: 6px 4px 0; }
+.th-buoi { margin-bottom: 22px; }
+.th-buoi .nhom { margin-bottom: 10px; }
+.th-gio { font-weight: 500; font-variant-numeric: tabular-nums; }
+.th-hv + .th-hv { border-top: 0.5px solid var(--ke); }
+.th-hv-nut { padding: 0 16px 12px; }
+.th-dong { display: block; margin-top: 2px; }
+.th-nx { color: var(--chu); }
+.th-chua { font-weight: 700; }
+.th-luu-y { margin: 0 0 10px; }
+.th-dem { text-align: right; margin: 4px 4px 14px; }
+.th-hv-ten { margin-bottom: 10px; }
+.th-hv-ten .chu-nho { margin: 0; }
+.th-huong-dan { background: var(--chinh-nhat); border-radius: 14px; padding: 12px 14px; margin: 0 0 14px; font-size: 0.9375rem; line-height: 1.45; }
+.th-huong-dan b { color: var(--chinh); font-size: 0.8125rem; }
+.th-huong-dan p { margin: 4px 0 0; white-space: pre-wrap; }
+.th-chi-doc { background: color-mix(in srgb, var(--tre) 14%, transparent); color: var(--chu); border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font-size: 0.875rem; line-height: 1.45; }
+
+/* Khối nhóm checklist gập được */
+.th-gap { margin-bottom: 14px; }
+.th-gap > summary { cursor: pointer; list-style: none; min-height: 36px; align-items: center; }
+.th-gap > summary::-webkit-details-marker { display: none; }
+.th-so-cham { font-variant-numeric: tabular-nums; font-weight: 500; }
+.th-gap .nhom { margin-bottom: 0; }
+.th-muc { padding: 10px 14px 12px; position: relative; }
+.th-muc + .th-muc::before { content: ""; position: absolute; top: 0; left: 14px; right: 0; height: 0.5px; background: var(--ke); }
+.th-muc-ten { font-weight: 500; line-height: 1.35; margin-bottom: 8px; overflow-wrap: anywhere; }
+
+/* Ba nút liền nhau, đủ lớn cho ngón cái (cao 48px) */
+.th-ba { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.th-nut {
+  min-height: 48px; min-width: 0; padding: 0 6px; border: 0; border-radius: 12px; background: var(--be-mat-2); color: var(--chu); box-shadow: inset 0 0 0 1px var(--vien);
+  font: inherit; font-weight: 600; font-size: 0.9375rem; cursor: pointer; touch-action: manipulation; transition: transform 100ms ease-out, background-color 120ms ease-out;
+}
+.th-nut:active { transform: scale(0.95); }
+.th-nut[disabled] { cursor: default; }
+.th-nut[disabled]:active { transform: none; }
+.th-nut[aria-pressed="true"] { box-shadow: none; }
+.th-nut.th-dung[aria-pressed="true"] { background: var(--dung); color: var(--nen); }
+.th-nut.th-sai[aria-pressed="true"] { background: var(--vang); color: var(--nen); }
+.th-nut.th-bo[aria-pressed="true"] { background: var(--ke); color: var(--chu); box-shadow: inset 0 0 0 2px var(--chu-2); }
+
+/* Thanh đếm cố định ở đáy, nằm trên thanh tab */
+.th-thanh-day {
+  position: sticky; bottom: calc(68px + var(--dem-day)); z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding: 10px 12px 10px 16px;
+  background: var(--kinh); -webkit-backdrop-filter: blur(20px) saturate(180%); backdrop-filter: blur(20px) saturate(180%); border-radius: 16px; box-shadow: var(--bong), var(--bong-lon);
+}
+.th-dem-so { font-size: 0.9375rem; font-variant-numeric: tabular-nums; color: var(--chu-2); }
+.th-dem-so b { color: var(--chu); font-weight: 700; }
+.th-dem-tinh { text-align: center; padding: 8px 0; }
+@media (min-width: 900px) { .th-thanh-day { bottom: 12px; } }
+.th-thanh-day .nut { white-space: nowrap; flex: none; padding: 10px 18px; }
+.th-thanh-day .th-dem-so { font-size: 0.875rem; min-width: 0; }
+
+/* Phần học viên: nhãn hai đầu thang 1–5 và khối nhận xét của tập huấn viên */
+.th-nhan-thang { display: flex; justify-content: space-between; gap: 12px; font-size: 0.8125rem; color: var(--chu-2); padding-bottom: 8px; }
+.hv-nhan-xet { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--be-mat-2); }
+.hv-nhan-xet .tieu { font-size: 0.8125rem; font-weight: 600; color: var(--chu-2); }
+.hv-nhan-xet p { margin: 4px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
