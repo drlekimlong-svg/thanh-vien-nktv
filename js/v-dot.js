@@ -854,6 +854,25 @@ function suaBuoiDot(dot, b, sauKhi, goiY) {
       mocChon ? h('button', { class: 'nut-chu', type: 'button', style: 'color:var(--vang)', onclick: () => { mocChon = ''; veMoc(); } }, 'Bỏ con dấu') : null);
   };
   veMoc();
+
+  // Chia một buổi thành nhiều ca (vd buổi lượng giá 4 ca thi). Mỗi dòng thành một buổi riêng,
+  // cùng ngày, cùng nhóm ca, tên đánh số theo thứ tự giờ; học viên vì vậy chỉ chọn được một ca.
+  // Chỉ hiện lúc thêm buổi mới: sửa buổi đã có thì sửa từng ca một cho rõ ràng.
+  const dongCa = [];
+  const vungCa = h('div');
+  const oCa = (ph, kieu) => h('input', { class: 'tim', type: kieu, 'aria-label': ph, placeholder: ph,
+    style: 'margin:0;flex:1 1 90px;min-width:90px', ...(kieu === 'number' ? { min: 1, inputmode: 'numeric' } : {}) });
+  const veCa = () => dat(vungCa, dongCa.map((r, i) => h('div',
+    { style: 'display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap' },
+    h('b', { style: 'flex:0 0 46px;font-size:.8125rem' }, `Ca ${i + 1}`),
+    r.gio, r.ket, r.sc,
+    h('button', { class: 'nut-chu', type: 'button', style: 'color:var(--vang);flex:0 0 auto',
+      onclick: () => { dongCa.splice(i, 1); veCa(); } }, 'Bỏ'))));
+  const themCa = () => {
+    dongCa.push({ gio: oCa('Bắt đầu', 'time'), ket: oCa('Kết thúc', 'time'), sc: oCa('Số chỗ', 'number') });
+    veCa();
+  };
+
   const canDK = h('div');
   const veDK = (bat) => dat(canDK, bat ? h('div', { class: 'nhom' },
     oNhap('Sức chứa (để trống là không giới hạn)', { name: 'sc', type: 'number', min: 1, inputmode: 'numeric', value: b && b.suc_chua ? b.suc_chua : '' }),
@@ -865,7 +884,13 @@ function suaBuoiDot(dot, b, sauKhi, goiY) {
     oNhap('Mở đăng ký từ ngày', { name: 'mdn', type: 'date', value: b && b.mo_dang_ky_tu ? giaTriNgay(b.mo_dang_ky_tu) : '' }),
     oNhap('Giờ mở đăng ký', { name: 'mdg', type: 'time', value: b && b.mo_dang_ky_tu ? giaTriGio(b.mo_dang_ky_tu) : '' }),
     oNhap('Hạn đăng ký đến ngày', { name: 'hdn', type: 'date', value: b && b.han_dang_ky ? giaTriNgay(b.han_dang_ky) : '' }),
-    oNhap('Giờ hết hạn', { name: 'hdg', type: 'time', value: b && b.han_dang_ky ? giaTriGio(b.han_dang_ky) : '' })) : null);
+    oNhap('Giờ hết hạn', { name: 'hdg', type: 'time', value: b && b.han_dang_ky ? giaTriGio(b.han_dang_ky) : '' }),
+    b ? null : h('div', { style: 'margin-top:14px' },
+      h('b', { style: 'display:block;margin-bottom:4px' }, 'Chia thành nhiều ca'),
+      h('p', { class: 'chu-nho', style: 'margin:0 0 10px' },
+        'Để trống thì tạo một buổi như thường. Thêm dòng vào đây thì app tạo mỗi dòng một ca: cùng ngày, cùng nhóm ca, tên đánh số theo thứ tự giờ. Học viên chỉ chọn được một ca.'),
+      vungCa,
+      h('button', { class: 'nut-chu', type: 'button', onclick: themCa }, 'Thêm một ca'))) : null);
 
   const f = h('form', {
     onsubmit: async (e) => {
@@ -879,7 +904,7 @@ function suaBuoiDot(dot, b, sauKhi, goiY) {
         moc = await thu(() => S.db.taiMocBuoi(dot, b ? b.id : null, moc));
         if (!moc) return;
       }
-      const o = goiBuoi(dot, b || {}, {
+      const chung = {
         moc,
         ten: x.ten.value.trim(),
         bat_dau: tuNhap(x.ngay.value, x.gio.value),
@@ -893,8 +918,30 @@ function suaBuoiDot(dot, b, sauKhi, goiY) {
         nhom_chon: bat ? x.nc.value.trim() : '',
         mo_dang_ky_tu: bat && x.mdn.value ? tuNhap(x.mdn.value, x.mdg.value || '00:00') : '',
         han_dang_ky: bat && x.hdn.value ? tuNhap(x.hdn.value, x.hdg.value || '23:59') : ''
-      });
-      const id = await thu(() => S.db.luuBuoiDot(b ? b.id : null, o), b ? 'Đã lưu buổi' : 'Đã thêm buổi');
+      };
+
+      // Chia nhiều ca: mỗi dòng một buổi, xếp theo giờ rồi đánh số. Các ô còn lại dùng chung.
+      const ca = (b ? [] : dongCa.map(r => ({ gio: r.gio.value, ket: r.ket.value, sc: r.sc.value })))
+        .filter(c => c.gio).sort((p, q) => p.gio.localeCompare(q.gio));
+      if (ca.length) {
+        if (!bat) return toast('Chia nhiều ca thì phải bật "Học viên phải đăng ký chỗ".', true);
+        if (!chung.nhom_chon) return toast('Chia nhiều ca thì phải ghi nhóm ca, để học viên chỉ chọn được một ca.', true);
+        for (let i = 0; i < ca.length; i++) {
+          const c = ca[i];
+          const oCaNay = goiBuoi(dot, {}, Object.assign({}, chung, {
+            ten: `${chung.ten} · Ca ${i + 1}`,
+            bat_dau: tuNhap(x.ngay.value, c.gio),
+            ket_thuc: c.ket ? tuNhap(x.ngay.value, c.ket) : '',
+            suc_chua: c.sc ? Number(c.sc) : ''
+          }));
+          if (!await thu(() => S.db.luuBuoiDot(null, oCaNay))) return;   // lỗi giữa chừng thì dừng, các ca đã tạo vẫn giữ
+        }
+        toast(`Đã thêm ${ca.length} ca`);
+        s.dong(); sauKhi();
+        return;
+      }
+
+      const id = await thu(() => S.db.luuBuoiDot(b ? b.id : null, goiBuoi(dot, b || {}, chung)), b ? 'Đã lưu buổi' : 'Đã thêm buổi');
       if (id) { s.dong(); sauKhi(); }
     }
   },

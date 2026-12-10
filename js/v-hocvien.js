@@ -390,7 +390,8 @@ async function manHVLich(vung, loc) {
     return dong({
       truoc: dauNgay(b.bat_dau),
       tieu: b.ten,
-      phu: [gio(b.bat_dau), b.phan ? PHAN[b.phan] : null, b.dia_diem,
+      // Ca thi hay ca thực hành thì phải thấy từ mấy giờ đến mấy giờ mới chọn được ca hợp lịch.
+      phu: [gio(b.bat_dau) + (b.ket_thuc ? '–' + gio(b.ket_thuc) : ''), b.phan ? PHAN[b.phan] : null, b.dia_diem,
         b.can_dang_ky ? (b.toi_dang_ky ? 'bạn đã chọn ca' : khac ? 'bạn đang giữ ca ' + khac.ten
           : con === null ? 'chưa chọn ca' : con > 0 ? `chưa chọn · còn ${con} chỗ` : 'đã đủ chỗ') : null,
         trangThai].filter(Boolean).join(' · '),
