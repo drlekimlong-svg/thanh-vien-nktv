@@ -70,10 +70,7 @@ const xoa = (bang, id) => rest(`${bang}?id=eq.${id}`, { method: 'DELETE' });
 
 // Ảnh nhận diện của đợt (migration 0023): máy chủ lưu đường dẫn trong kho "anh-dot", trình duyệt dùng địa chỉ đầy đủ.
 const KHO_ANH = `${C.supabaseUrl}/storage/v1/object/public/anh-dot/`;
-/** Ô ảnh lưu đường dẫn trong kho anh-dot, nhưng chấp nhận cả địa chỉ đầy đủ: ảnh dựng sẵn và
-    đẩy kèm mã nguồn (img/dot/…) dùng thẳng địa chỉ, khỏi phải tải lên kho. */
-const anhDayMot = (v) => (!v || /^https?:\/\//.test(v) ? v : KHO_ANH + v);
-const anhDay = (nd) => nd && Object.fromEntries(Object.entries(nd).map(([k, v]) => [k, k === 'mau' ? v : anhDayMot(v)]));
+const anhDay = (nd) => nd && Object.fromEntries(Object.entries(nd).map(([k, v]) => [k, k === 'mau' ? v : KHO_ANH + v]));
 
 export const emailTu = (ma) => `${ma.toLowerCase()}@${C.mienTaiKhoan}`;
 /** Chuẩn hóa mã đăng nhập. Gõ sẵn tiền tố thì theo tiền tố; không thì theo cửa đã chọn.
@@ -292,7 +289,7 @@ export const api = {
      cau_hoi_buoi không mở cho trình duyệt nên tất cả đi qua hàm. */
   // Con dấu riêng của buổi lưu dạng đường dẫn, đổi sang địa chỉ đầy đủ khi đọc (migration 0036).
   dsBuoiDot: async (dot) => (await rpc('ds_buoi_dot', { p_dot: dot }))
-    .map(b => (b.moc ? Object.assign(b, { moc: anhDayMot(b.moc) }) : b)),
+    .map(b => (b.moc ? Object.assign(b, { moc: KHO_ANH + b.moc }) : b)),
   luuBuoiDot: (id, p) => rpc('luu_buoi_dot', { p_id: id, p: 'moc' in p
     ? Object.assign({}, p, { moc: p.moc && p.moc.startsWith(KHO_ANH) ? p.moc.slice(KHO_ANH.length) : p.moc || '' })
     : p }),
