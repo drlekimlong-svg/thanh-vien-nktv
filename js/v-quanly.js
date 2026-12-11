@@ -239,27 +239,30 @@ function suaThanhVien(t, sauKhi) {
       oChon('Nhà', [['', 'Chưa có'], ...DS_NHA], t ? t.nha : '', { name: 'nha', disabled: !qt }),
       oChon('Cấp', [['', 'Chưa có'], 'Junior', 'Senior', 'Ban cố vấn'], t ? t.cap : '', { name: 'cap', disabled: !qt }),
       oChon('Chức vụ trong nhà', [['', 'Không'], ...Object.entries(CHUC_VU)], t ? t.chuc_vu || '' : '', { name: 'cv', disabled: !qt }),
-      oBat('Còn hoạt động', { name: 'hd', checked: t ? t.hoat_dong : true, disabled: !qt }),
+      // Không tự tắt hoạt động của chính mình: quyền quản trị xét cờ này, tắt là mất quyền ngay và không còn đường bật lại trong app.
+      oBat('Còn hoạt động', { name: 'hd', checked: t ? t.hoat_dong : true, disabled: !qt || !!(t && t.id === S.toi.id) }),
       // Người mới mặc định tính chuyên cần từ hôm nay, để không bị ghi vắng ở các buổi trước khi vào CLB.
       oNhap('Tính chuyên cần từ ngày', { name: 'tg', type: 'date', value: t ? t.tham_gia_tu : giaTriNgay(Date.now()), disabled: !qt }),
       oNhap('Tính điểm nhóm từ ngày', { name: 'vnt', type: 'date', value: ngayVaoNha(t), disabled: !qt }),
       oNhap('Ghi chú', { name: 'ghi', value: t ? t.ghi_chu : '', disabled: !qt })),
     qt ? h('p', { class: 'chu-nhom' }, 'Tính chuyên cần từ ngày: để trống là tính từ đầu năm học. Tính điểm nhóm từ ngày: app tự ghi ngày xếp nhà lần đầu (Junior được xếp nhà); sửa được nếu cần, để trống là tính cho nhà mọi buổi.') : null,
     qt ? [h('div', { class: 'nhom' }, oChon('Vai trò trong app', Object.entries(VAI), t ? t.vai_tro : 'thanh_vien', { name: t && t.id === S.toi.id ? null : 'vai', disabled: t && t.id === S.toi.id })),
-      t && t.id === S.toi.id ? h('p', { class: 'chu-nhom' }, 'Không tự đổi vai trò của chính mình, để app luôn còn người quản trị.') : null,
+      t && t.id === S.toi.id ? h('p', { class: 'chu-nhom' }, 'Không tự đổi vai trò và không tự tắt "Còn hoạt động" của chính mình, để app luôn còn người quản trị. Nhờ một quản trị khác làm nếu cần.') : null,
       t && t.id === S.toi.id ? h('input', { type: 'hidden', name: 'vai', value: t.vai_tro }) : null,
       h('button', { class: 'nut day', type: 'submit', style: 'margin-bottom:12px' }, t ? 'Lưu' : 'Thêm thành viên')] : h('input', { type: 'hidden', name: 'vai', value: t ? t.vai_tro : '' }),
     t && qt ? h('div', { class: 'nhom' },
       dong({ tieu: 'Xem hồ sơ năng lực', href: '#ho-so/' + t.id }),
       dong({ tieu: 'In mã QR của người này', onclick: () => inMaQR([t]) }),
-      dong({ tieu: 'Cấp mã kích hoạt', phu: 'Dùng khi kích hoạt lần đầu hoặc quên mật khẩu', onclick: async () => {
+      // Người đã ngừng thì không cấp mã: kích hoạt xong là có lại nguyên quyền của cấp cũ. Máy chủ cũng chặn (0040), đây chỉ là ẩn nút cho đỡ bấm.
+      !t.hoat_dong ? h('p', { class: 'chu-nhom' }, 'Người này đã ngừng hoạt động nên không cấp mã kích hoạt được. Bật lại "Còn hoạt động" ở trên trước đã.') : null,
+      t.hoat_dong ? dong({ tieu: 'Cấp mã kích hoạt', phu: 'Dùng khi kích hoạt lần đầu hoặc quên mật khẩu', onclick: async () => {
         // Hỏi trước nếu người này đã có mã còn hạn (có thể đã in trên phiếu phát tay): cấp lại thì mã cũ hết dùng được.
         const tt = (await S.db.tinhTrangKichHoat().catch(() => [])).find(x => x.thanh_vien_id === t.id);
         if (tt && !tt.da_kich_hoat && tt.ma_con_han && !await xacNhan({ tieuDe: `Cấp lại mã cho ${t.ho_ten}?`, chu: 'Người này đã có mã còn hạn, có thể đã in trên phiếu phát tay. Cấp lại thì mã cũ không dùng được nữa.', nut: 'Cấp lại', nguy: true })) return;
         s.dong();
         const kq = await thu(() => S.db.capMaKichHoat([t.id]));
         if (kq) hienMaKichHoat(kq);
-      } })) : null);
+      } }) : null) : null);
   const s = moSheet({ tieuDe: t ? t.ma : 'Thành viên mới', noiDung: f });
 }
 
