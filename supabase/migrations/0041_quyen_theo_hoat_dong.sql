@@ -1,6 +1,6 @@
 -- 0041: quyền đi theo cờ "Còn hoạt động".
 --
--- CHƯA ÁP. Chờ anh Long quyết một việc ghi ở mục C bên dưới.
+-- Anh Long duyệt "áp luôn 0041 và đẩy lên", ĐÃ ÁP ngày 11/12/2026.
 --
 -- A. Lỗ cần vá
 --
@@ -32,17 +32,19 @@
 -- bảng thanh_vien lần nào), nên bọc nhánh Ban tổ chức bằng noi_bo.la_tv_clb() —
 -- hàm này vốn đã kiểm loai = 'thanh_vien' and hoat_dong từ trước.
 --
--- C. Việc anh Long cần quyết trước khi áp
+-- C. Cột hoat_dong mang hai nghĩa — đã cân nhắc và chọn đường (1)
 --
--- Cột hoat_dong đang mang hai nghĩa. Trong noi_bo.dong_diem_danh nó chỉ quyết
--- một buổi KHÔNG có bản ghi điểm danh có bị tính vắng hay không — đúng cách
--- dùng của đợt rà soát điểm nhà ngày 08/12/2026. Sau bản vá này, cùng cái tick
--- đó thành khóa quyền. Nghĩa là bỏ tick cho một cố vấn ít dự sinh hoạt để dọn
--- bảng chuyên cần sẽ lấy luôn quyền chấm điểm nhà, biên bản, khảo sát, phiếu
--- bài giấy và điểm danh của người đó, mà không báo một dòng nào.
--- Hai đường đi: (1) áp bản này và sửa lời ô "Còn hoạt động" trong giao diện
--- quản trị thành câu nói rõ là khóa quyền; (2) tách một cột riêng cho việc khóa
--- tài khoản, để hoat_dong chỉ còn nghĩa chuyên cần.
+-- Trong noi_bo.dong_diem_danh, hoat_dong chỉ quyết một buổi KHÔNG có bản ghi
+-- điểm danh có bị tính vắng hay không — đúng cách dùng của đợt rà soát điểm nhà
+-- ngày 08/12/2026. Sau bản vá này, cùng cái tick đó thành khóa quyền.
+--
+-- Đã đo 151 người đang tắt hoat_dong (11/12/2026): 83 Senior, 64 chưa có cấp,
+-- 2 Junior, 2 Ban cố vấn — và KHÔNG ai trong số đó có bản ghi điểm danh nào từ
+-- 01/08/2026. Tức trên thực tế cái tick này chỉ dùng cho người đã rời CLB, mà
+-- với họ thì mất quyền đúng là điều mình muốn. Hai nghĩa trùng nhau trong cách
+-- dùng thật, nên không tách cột riêng (đường 2) — thêm một ô nữa chỉ tạo chỗ
+-- nhớ nhầm. Thay vào đó sửa lời ô "Còn hoạt động" trong js/v-quanly.js cho nói
+-- rõ là tắt thì mất quyền.
 --
 -- Migration 0040 đã chặn việc cấp mã cho người đã ngừng và đã sửa chốt
 -- giu_quan_tri, nên áp bản này không còn khóa được chính tài khoản quản trị.

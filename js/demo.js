@@ -330,8 +330,9 @@ export function demo(vai) {
         return { id: t.id, ma: t.ma, ho_ten: t.ho_ten, loai: 'hoc_vien', hoat_dong: t.hoat_dong, khoa_qr: t.khoa_qr, email: t.email, lop: t.lop, mssv: t.mssv,
           dot: ds, chi_doc: !ds.some(d => d.trang_thai === 'mo'), bay_gio: new Date().toISOString() };
       }
-      const t = me(), bcv = t.cap === 'Ban cố vấn', pt = t.vai_tro !== 'thanh_vien' || bcv;
-      return Object.assign({}, t, { la_admin: t.vai_tro === 'quan_tri', la_quan_tri: t.vai_tro === 'quan_tri' || bcv, la_phu_trach: pt, xem_duoc_ten: pt, lich_moi_nha: pt, lich_nha: t.chuc_vu ? t.nha : null,
+      // Quyền đi theo cờ Còn hoạt động, giống migration 0041 trên máy chủ.
+      const t = me(), hd = t.hoat_dong, bcv = t.cap === 'Ban cố vấn', pt = hd && (t.vai_tro !== 'thanh_vien' || bcv);
+      return Object.assign({}, t, { la_admin: hd && t.vai_tro === 'quan_tri', la_quan_tri: hd && (t.vai_tro === 'quan_tri' || bcv), la_phu_trach: pt, xem_duoc_ten: pt, lich_moi_nha: pt, lich_nha: t.chuc_vu ? t.nha : null,
         lich_duoc_giao: pcCua(t.id).map(p => ({ nha: p.nha, den_ngay: p.den_ngay })),
         buoi_diem_danh: giao.filter(g => g.thanh_vien_id === t.id && !buoi.find(b => b.id === g.buoi_id).dong).map(g => g.buoi_id),
         btc_dot: dotBtc.filter(b => b.thanh_vien_id === t.id).map(b => ({ dot_id: b.dot_id, vai: b.vai })),
