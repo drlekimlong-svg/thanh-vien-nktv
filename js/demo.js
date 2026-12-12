@@ -186,8 +186,8 @@ export function demo(vai) {
   ];
   const quanTam = [{ cau_hoi_id: 'q1', thanh_vien_id: 'h0' }, { cau_hoi_id: 'q1', thanh_vien_id: 'h1' }];
   const tbDot = [
-    { id: 'nd1', dot_id: 'o1', tieu_de: 'Buổi lý thuyết đổi phòng', noi_dung: 'Chuyển sang Giảng đường 3.\nTới sớm 10 phút để điểm danh.', ghim: true, dang_luc: new Date(nay - 2 * 3600e3).toISOString() },
-    { id: 'nd2', dot_id: 'o1', tieu_de: 'Nhớ chọn ca thực hành', noi_dung: 'Hạn chọn ca là hết ngày mai.', ghim: false, dang_luc: new Date(nay - 26 * 3600e3).toISOString() }
+    { id: 'nd1', dot_id: 'o1', tieu_de: 'Các quy định của khóa', noi_dung: 'Công nhận buổi: điểm danh vào buổi và gửi phiếu của buổi đó trong hạn\nHạn gửi phiếu: hết ngày hôm sau buổi\n\n1. Mỗi bạn dự một buổi lý thuyết, một ca thực hành và một ca lượng giá.', ghim: true, dang_luc: new Date(nay - 2 * 3600e3).toISOString() },
+    { id: 'nd2', dot_id: 'o1', tieu_de: 'Hướng dẫn chọn buổi', noi_dung: 'Chọn ca thực hành: trước 23:59 hạn chọn\n\nMuốn chọn ca thì chạm lại tab Hôm nay, tìm mục "Cần chọn ca", chạm vào ca bạn muốn.', ghim: true, dang_luc: new Date(nay - 26 * 3600e3).toISOString() }
   ];
   const BANG_MA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const maKichHoat = () => Array.from({ length: 8 }, () => BANG_MA[Math.floor(Math.random() * BANG_MA.length)]).join('');
@@ -219,7 +219,7 @@ export function demo(vai) {
     { id: 'f2', dot_id: 'o1', ten: 'Phiếu sau buổi thực hành', mo_ta: 'Đánh giá buổi thực hành và tập huấn viên của bạn.', an_danh: true, mo: true, han: new Date(nay + 15 * ngay).toISOString(), tao_luc: new Date(nay - ngay).toISOString(),
       phan: 'thuc_hanh', cong_nhan: true, danh_gia_thv: true, mo_sau_buoi: false, han_sau_buoi: 3 },
     { id: 'f3', dot_id: 'o1', ten: 'Phiếu sau buổi lý thuyết', mo_ta: null, an_danh: true, mo: true, han: new Date(nay + 15 * ngay).toISOString(), tao_luc: new Date(nay - ngay).toISOString(),
-      phan: 'ly_thuyet', cong_nhan: true, danh_gia_thv: false, mo_sau_buoi: false, han_sau_buoi: null }];
+      phan: 'ly_thuyet', cong_nhan: true, danh_gia_thv: false, mo_sau_buoi: true, han_sau_buoi: null }];
   const phieuCau = [
     { id: 'fc1', phieu_id: 'f1', thu_tu: 1, noi_dung: 'Buổi học có ích với bạn không?', loai: 'thang5', lua_chon: null, bat_buoc: true },
     { id: 'fc2', phieu_id: 'f1', thu_tu: 2, noi_dung: 'Tập huấn viên giảng dễ hiểu không?', loai: 'thang5', lua_chon: null, bat_buoc: true },
