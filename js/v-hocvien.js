@@ -259,6 +259,13 @@ export async function manHVHomNay(vung) {
   const canChon = (tc && tc.can_chon) || [];
   const lai = () => manHVHomNay(vung);
   const hanPhieu = (p) => p.han_rieng || p.han;
+  // Mỗi buổi gần giờ này: nói đúng một việc đang cần làm, không hiện việc chưa tới giờ.
+  // Khai báo trước viecCan: viecCan gọi khungGio ngay khi dựng (lỗi 12/12/2026: học viên chưa điểm danh buổi sắp diễn ra thì trang vỡ).
+  const khungGio = (b) => {
+    const bd = new Date(b.bat_dau).getTime();
+    const kt = b.ket_thuc ? new Date(b.ket_thuc).getTime() : bd + 4 * 3600e3;
+    return { bd, dang: nay >= bd - 30 * 60e3 && nay <= kt + 60 * 60e3 };
+  };
   // Việc cần làm bây giờ (tối đa ba dòng): điểm danh, ghép tập huấn viên, gửi phiếu.
   const viecCan = [
     ...buoiGan.filter(b => !b.toi_vao && !b.dong && khungGio(b).dang).map(b => dong({ tieu: 'Mở mã điểm danh', phu: b.ten, truoc: icon('qr'), onclick: moMaCuaToi })),
@@ -267,12 +274,6 @@ export async function manHVHomNay(vung) {
       truoc: icon('phieu'), onclick: () => moPhieu(p, lai) }))
   ].slice(0, 3);
 
-  // Mỗi buổi gần giờ này: nói đúng một việc đang cần làm, không hiện việc chưa tới giờ.
-  const khungGio = (b) => {
-    const bd = new Date(b.bat_dau).getTime();
-    const kt = b.ket_thuc ? new Date(b.ket_thuc).getTime() : bd + 4 * 3600e3;
-    return { bd, dang: nay >= bd - 30 * 60e3 && nay <= kt + 60 * 60e3 };
-  };
   const theBuoi = (b) => {
     const { bd, dang: dangTrongBuoi } = khungGio(b);
     const thucHanh = b.phan === 'thuc_hanh' && b.toi_vao;   // đã điểm danh buổi thực hành thì mới ghép tập huấn viên
