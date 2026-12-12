@@ -372,14 +372,54 @@ button.dong:active, a.dong:active { background: var(--ke); transition: none; }
   .in-the b { display: block; font-size: 9.5pt; margin-top: 1.5mm; }
   .in-phieu { border: 0.3mm dashed #666; padding: 4mm; break-inside: avoid; font-size: 10pt; line-height: 1.4; }
   .in-phieu .ma { font: 700 14pt ui-monospace, Consolas, monospace; letter-spacing: 0.04em; }
-  /* Checklist in ra giấy: ô vuông để tích bằng bút. */
-  .in-ck { font-size: 11pt; line-height: 1.5; }
-  .in-ck h2 { font-size: 14pt; margin: 0 0 2mm; }
-  .in-ck h3 { font-size: 11.5pt; margin: 5mm 0 1.5mm; }
-  .in-ck p { margin: 0 0 2mm; }
-  .in-ck ul { margin: 0; padding: 0; }
-  .in-ck li { list-style: none; position: relative; padding-left: 7mm; margin-bottom: 2mm; break-inside: avoid; }
-  .in-ck li::before { content: ''; position: absolute; left: 0; top: 0.8mm; width: 4mm; height: 4mm; border: 0.3mm solid #333; border-radius: 0.8mm; }
+  /* Checklist in A4 theo bộ nhận diện (thiết kế 12/12/2026). Chỉ in khối checklist: ẩn hẳn phần app để không dôi trang trắng,
+     đầu trang lặp bằng thead của bảng khung, chân trang và số trang ở lề trang. Không dùng nền màu: in trắng đen vẫn rõ. */
+  body:has(> .trang-in.ck) { background: #fff; }
+  body:has(> .trang-in.ck) > :not(.trang-in) { display: none !important; }
+  .trang-in.ck { position: static; page: ck; color: #17231E; font: 400 10pt/1.4 "Be Vietnam Pro", Arial, sans-serif; }
+  .ck-khung { width: 100%; border-collapse: collapse; }
+  .ck-khung td { padding: 0; vertical-align: top; }
+  .ck-dau { display: flex; align-items: center; gap: 3mm; padding: 0 0 2.4mm; margin: 0 0 5mm; border-bottom: 0.3mm solid #1D5C42; }
+  .ck-logo { display: block; height: 12mm; width: auto; }
+  .ck-clb { font-size: 7.5pt; font-weight: 600; letter-spacing: 0.2em; color: #1D5C42; }
+  .ck-khoa { margin-left: auto; max-width: 85mm; text-align: right; font-size: 7.5pt; color: #4E5B55; }
+  .ck-tieu { margin: 0 0 5mm; }
+  .ck-kicker { margin: 0 0 1.6mm; font-size: 7.5pt; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: #7E8FA0; }
+  .ck-tieu h1 { margin: 0 0 2.2mm; font: 700 24pt/1.12 "NKTV Serif", Georgia, serif; font-variant-numeric: lining-nums; color: #1D5C42; text-wrap: balance; }
+  .ck-phu { margin: 0 0 1.4mm; font-size: 9pt; font-weight: 500; color: #16324F; }
+  .ck-mota { max-width: 160mm; margin: 0; font-size: 9pt; line-height: 1.5; color: #4E5B55; }
+  .ck-o { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 6mm; border-top: 0.3mm solid #7E8FA0; border-left: 0.3mm solid #7E8FA0; break-inside: avoid; }
+  .ck-o > div { min-height: 11.5mm; padding: 1.5mm 2.5mm; border-right: 0.3mm solid #7E8FA0; border-bottom: 0.3mm solid #7E8FA0; }
+  .ck-o .rong-2 { grid-column: span 2; }
+  .ck-o .rong-3 { grid-column: span 3; }
+  .ck-o b { display: block; font-size: 6.5pt; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #4E5B55; }
+  .ck-buoc { margin: 0 0 2.8mm; padding: 2.4mm 4mm 1.2mm; border: 0.3mm solid #C9D1D9; border-radius: 1.8mm; break-inside: avoid; }
+  .ck-buoc-dau { display: flex; align-items: center; gap: 3mm; padding: 0 0 2mm; margin: 0 0 0.4mm; border-bottom: 0.3mm solid #DCE2E8; }
+  .ck-so { flex: none; display: grid; place-items: center; width: 6.8mm; height: 6.8mm; border: 0.4mm solid #1D5C42; border-radius: 1.2mm; color: #1D5C42; font-size: 10.5pt; font-weight: 700; line-height: 1; }
+  .ck-buoc h2 { margin: 0; font-size: 11pt; font-weight: 700; line-height: 1.3; color: #17231E; }
+  .ck-muc { list-style: none; margin: 0; padding: 0; }
+  .ck-muc li { display: grid; grid-template-columns: 6.8mm 9.4mm 1fr; align-items: start; padding: 1.1mm 0; border-bottom: 0.2mm dotted #B9C3CC; break-inside: avoid; }
+  .ck-muc li:last-child { border-bottom: 0; }
+  .ck-hop { justify-self: center; width: 4.2mm; height: 4.2mm; margin-top: 0.4mm; border: 0.45mm solid #17231E; border-radius: 0.6mm; }
+  .ck-stt { padding-left: 3mm; font-size: 8.5pt; font-weight: 500; line-height: 1.65; color: #7E8FA0; font-variant-numeric: tabular-nums; }
+  .ck-cuoi { margin-top: 5mm; break-inside: avoid; }
+  .ck-cuoi-dau { display: flex; align-items: baseline; justify-content: space-between; gap: 6mm; padding: 0 0 1.5mm; border-bottom: 0.3mm solid #1D5C42; }
+  .ck-cuoi h2 { margin: 0; font: 700 13pt/1.2 "NKTV Serif", Georgia, serif; color: #1D5C42; }
+  .ck-dem { font-size: 9pt; color: #4E5B55; }
+  .ck-cho { display: inline-block; width: 14mm; border-bottom: 0.25mm dotted #4E5B55; }
+  .ck-dong { height: 7.5mm; border-bottom: 0.25mm solid #B9C3CC; }
+  .ck-ky { display: grid; grid-template-columns: 1fr 1fr; gap: 12mm; margin-top: 5mm; text-align: center; }
+  .ck-ky > div { height: 22mm; }
+  .ck-ky b { display: block; font-size: 9pt; font-weight: 600; }
+  .ck-ky span { font-size: 7.5pt; color: #7E8FA0; }
+  @page ck {
+    size: A4 portrait;
+    margin: 10mm 14mm 13mm;
+    /* Hộp lề trống ở trên để trình duyệt không chèn ngày giờ, tên trang khi máy để bật "Đầu trang và chân trang". */
+    @top-left { content: ""; } @top-center { content: ""; } @top-right { content: ""; }
+    @bottom-left { content: "CLB Ngoại khoa Trưng Vương · Đón Nhận – Trưởng thành – Trao lại"; vertical-align: top; padding-top: 3mm; font: 400 7.5pt "Be Vietnam Pro", Arial, sans-serif; color: #7E8FA0; }
+    @bottom-right { content: "Trang " counter(page) " / " counter(pages); vertical-align: top; padding-top: 3mm; font: 500 7.5pt "Be Vietnam Pro", Arial, sans-serif; color: #7E8FA0; }
+  }
   /* Giấy chứng nhận: mỗi người một trang. */
   .in-giay { break-after: page; text-align: center; padding: 12mm 10mm; border: 0.6mm double #333; margin-bottom: 6mm; }
   .in-giay:last-child { break-after: auto; }

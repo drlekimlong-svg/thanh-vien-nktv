@@ -102,18 +102,48 @@ export const vietMucChecklist = (muc) => (Array.isArray(muc) ? muc : [])
 const demMuc = (x) => (Array.isArray(x.muc) ? x.muc : []).reduce((s, n) => s + (Array.isArray(n.muc) ? n.muc.length : 0), 0);
 export const soMucChecklist = demMuc;
 
-/** Bản in: ô vuông để tích bằng bút, in ra PDF bằng chức năng in của trình duyệt. */
-export function inChecklist(x, tenDot) {
-  const the = h('div', { class: 'trang-in' }, h('div', { class: 'in-ck' },
-    h('h2', null, x.ten),
-    h('p', null, [tenDot, x.buoi_ten].filter(Boolean).join(' · ')),
-    x.mo_ta ? h('p', null, x.mo_ta) : null,
-    (Array.isArray(x.muc) ? x.muc : []).map(n => [
-      n.ten ? h('h3', null, n.ten) : null,
-      h('ul', null, (Array.isArray(n.muc) ? n.muc : []).map(m => h('li', null, m)))
-    ]),
-    h('p', { style: 'margin-top:6mm' }, 'Họ và tên: ................................................   Ngày: ................')));
+/** Bản in A4 theo bộ nhận diện: logo và tên khóa lặp đầu mỗi trang (thead của bảng khung bọc cả bài),
+    chân trang và số trang nằm ở lề trang (@page ck trong css/app.css). Ô vuông để tích bằng bút. */
+export async function inChecklist(x, tenDot) {
+  const ds = Array.isArray(x.muc) ? x.muc : [];
+  // "Bước 3. Khí trong lòng ruột" hoặc "3. Chuẩn bị" thì tách số ra ô vuông; nhóm không có số (như "Ngưỡng dùng chung") để trơn.
+  const tachSo = (ten) => /^(?:bước\s*)?(\d+)\s*[.:)–-]?\s+(.+)$/i.exec(ten || '');
+  const coSo = ds.some(n => tachSo(n.ten));
+  let thu = 0;
+  const logo = h('img', { class: 'ck-logo', src: 'img/logo.webp', alt: '' });
+  const o = (nhan, rong) => h('div', { class: rong ? 'rong-' + rong : null }, h('b', null, nhan));
+  const the = h('div', { class: 'trang-in ck', lang: 'vi' }, h('table', { class: 'ck-khung' },
+    h('thead', null, h('tr', null, h('td', null, h('div', { class: 'ck-dau' }, logo,
+      h('div', { class: 'ck-clb' }, 'CLB NGOẠI KHOA TRƯNG VƯƠNG'),
+      h('div', { class: 'ck-khoa' }, tenDot || ''))))),
+    h('tbody', null, h('tr', null, h('td', null,
+      h('div', { class: 'ck-tieu' },
+        h('div', { class: 'ck-kicker' }, `Checklist · ${demMuc(x)} mục`),
+        h('h1', null, x.ten),
+        x.buoi_ten ? h('p', { class: 'ck-phu' }, x.buoi_ten) : null,
+        x.mo_ta ? h('p', { class: 'ck-mota' }, x.mo_ta) : null),
+      h('div', { class: 'ck-o' }, o('Họ và tên', 3), o('Ngày'), o('Lớp / MSSV'), o('Ca số'), o('Người hướng dẫn', 2)),
+      ds.map(n => {
+        const m = tachSo(n.ten);
+        const so = m ? m[1] : !coSo && n.ten ? String(++thu) : null;
+        return h('div', { class: 'ck-buoc' },
+          n.ten ? h('div', { class: 'ck-buoc-dau' }, so ? h('span', { class: 'ck-so' }, so) : null, h('h2', null, m ? m[2] : n.ten)) : null,
+          h('ol', { class: 'ck-muc' }, (Array.isArray(n.muc) ? n.muc : []).map((t, k) =>
+            h('li', null, h('span', { class: 'ck-hop' }), h('span', { class: 'ck-stt' }, so ? `${so}.${k + 1}` : ''), h('span', null, t)))));
+      }),
+      h('div', { class: 'ck-cuoi' },
+        h('div', { class: 'ck-cuoi-dau' }, h('h2', null, 'Nhận xét'),
+          h('span', { class: 'ck-dem' }, 'Đã tick ', h('span', { class: 'ck-cho' }), ` / ${demMuc(x)} mục`)),
+        h('div', { class: 'ck-dong' }), h('div', { class: 'ck-dong' }), h('div', { class: 'ck-dong' }),
+        h('div', { class: 'ck-ky' },
+          h('div', null, h('b', null, 'Học viên'), h('span', null, 'Ký, ghi rõ họ tên')),
+          h('div', null, h('b', null, 'Người hướng dẫn'), h('span', null, 'Ký, ghi rõ họ tên')))))))));
   document.body.append(the);
+  // Phần in đang ẩn trên màn hình nên trình duyệt chưa tải phông và logo cho nó: nạp xong mới in, quá 3 giây thì in luôn.
+  await Promise.race([
+    Promise.all([logo.decode(), document.fonts.load('700 1em "NKTV Serif"'),
+      ...[400, 500, 600, 700].map(w => document.fonts.load(`${w} 1em "Be Vietnam Pro"`))]).catch(() => {}),
+    new Promise(r => setTimeout(r, 3000))]);
   window.print();
   setTimeout(() => the.remove(), 500);
 }
