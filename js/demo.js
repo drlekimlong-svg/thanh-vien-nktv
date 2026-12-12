@@ -436,8 +436,8 @@ export function demo(vai) {
       const nc = tv.find(x => x.ma === m[1]);
       const sai = 'Mã đang chiếu không phải của buổi “' + b.ten + '”. Kiểm tra màn hình chiếu đúng ca của bạn, hoặc báo Ban tổ chức.';
       if (!nc || m[3].toLowerCase() !== await kyMa('chieu.' + buoiId, m[2], 'demo-' + nc.id)) return bao(sai);
-      const lech = nayMs / 1000 - Number(m[2]) * 20;
-      if (lech < -30 || lech > 40) return bao('Mã đã hết hạn, có thể là ảnh chụp. Quét mã đang chiếu trên màn hình.', { het_han: true });
+      const lech = nayMs / 1000 - Number(m[2]) * 10;   // mã chiếu đổi sau 10 giây (0044)
+      if (lech < -15 || lech > 25) return bao('Mã đã hết hạn, có thể là ảnh chụp. Quét mã đang chiếu trên màn hình.', { het_han: true });
       // Không thêm điều kiện user_id: thành viên giả đều có user_id null.
       if (!(nc.hoat_dong && (nc.vai_tro === 'quan_tri' || nc.cap === 'Ban cố vấn' || dotBtc.some(x => x.dot_id === b.dot_id && x.thanh_vien_id === nc.id && ['truong_ban', 'thu_ky', 'diem_danh'].includes(x.vai))))) return bao('Mã này không do người được giao điểm danh buổi này chiếu. Báo Ban tổ chức.');
       const cu = dd.find(x => x.buoi_id === buoiId && x.thanh_vien_id === t.id), luc = new Date(nayMs).toISOString();

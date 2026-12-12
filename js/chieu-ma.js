@@ -1,14 +1,15 @@
 // Trang chiếu mã điểm danh cho học viên tự quét (Gói 5). Máy chủ kiểm ở tu_diem_danh (migration 0043).
 import { S, khiRoi } from './state.js';
 import { h, dat, qrSvg, ngayGio } from './ui.js';
-import { BUOC } from './ma-dong.js';
+// Mã chiếu đổi sau 10 giây (anh Long 12/12/2026, migration 0044); mã cá nhân vẫn 20 giây (ma-dong.js).
+const BUOC = 10;
 
 const hex = (buf) => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const F_GIAY = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 const F_PHUT = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false });
 const PHUT = 60e3;
 
-/** Mã chiếu của khung 20 giây chứa gioMs (giờ đã chỉnh theo máy chủ). Ký chuỗi chieu.<buổi>.<w>, tách miền với mã cá nhân. */
+/** Mã chiếu của khung 10 giây chứa gioMs (giờ đã chỉnh theo máy chủ). Ký chuỗi chieu.<buổi>.<w>, tách miền với mã cá nhân. */
 export async function taoMaChieu(ma, biMat, buoiId, gioMs) {
   const w = Math.floor(gioMs / 1000 / BUOC);
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(biMat), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
