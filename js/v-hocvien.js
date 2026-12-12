@@ -51,7 +51,7 @@ function guiYeuCau(dotId, sauKhi) {
     h('div', { class: 'nhom' },
       oChon('Loại', Object.keys(LOAI_YC).map(k => [k, LOAI_YC[k]]), 'thac_mac', { name: 'loai' }),
       oNhap('Nội dung', { the: 'textarea', name: 'nd', rows: 6, maxlength: 4000, required: true })),
-    h('p', { class: 'chu-nho', style: 'margin-bottom:14px' }, 'Ô này chỉ nhận chữ, không gửi được tệp hay ảnh. Đừng ghi thông tin sức khỏe hay giấy tờ cá nhân vào đây; nếu cần nộp giấy, nhắn Ban tổ chức để đưa trực tiếp.'),
+    h('p', { class: 'chu-nho', style: 'margin-bottom:14px' }, 'Ô này chỉ nhận chữ, không gửi được tệp hay ảnh. Đừng ghi thông tin sức khỏe hay giấy tờ cá nhân vào đây; nếu cần gửi giấy tờ, nhắn Ban tổ chức để đưa trực tiếp.'),
     h('button', { class: 'nut day', type: 'submit' }, 'Gửi'));
   const s = moSheet({ tieuDe: 'Gửi cho Ban tổ chức', noiDung: f });
 }
@@ -70,13 +70,14 @@ function moPhieu(f, sauKhi) {
   const oKy = oBat('Ký tên tôi dưới lời gửi gắm', { checked: false });
   const than = h('div', null,
     f.mo_ta ? h('p', { class: 'chu-nho', style: 'margin-bottom:12px' }, f.mo_ta) : null,
+    h('p', { class: 'chu-nho', style: 'margin-bottom:12px' }, 'Đang điền mà bấm nút quay lại của điện thoại thì mất câu trả lời.'),
     h('div', { class: 'bang-tin' + (f.an_danh ? ' xanh' : '') }, f.an_danh
       ? 'Phiếu ẩn danh: câu trả lời của bạn không gắn với tên bạn, giờ gửi chỉ ghi theo ngày. App vẫn ghi là bạn đã gửi, để tính tiêu chí hoàn thành.'
       : 'Phiếu này có tên: Ban tổ chức thấy bạn trả lời gì.'),
     f.cong_nhan ? h('div', { class: 'bang-tin' }, 'Gửi phiếu để buổi được công nhận.') : null,
-    f.danh_gia_thv ? h('div', { class: 'bang-tin xanh' }, f.thv
+    f.danh_gia_thv ? h('div', { class: 'bang-tin' + (f.thv ? ' xanh' : '') }, f.thv
       ? 'Phiếu này đánh giá tập huấn viên ' + tenDep(f.thv.ho_ten) + '.'
-      : 'Bạn chưa ghép với tập huấn viên; phần đánh giá chung vẫn gửi được.') : null,
+      : 'Bạn chưa quét mã tập huấn viên nên phiếu không đánh giá được tập huấn viên của bạn. Nếu còn ở lớp, quay lại Hôm nay quét trước. Gửi rồi thì không quét được nữa.') : null,
     (f.cau || []).map(c => {
       // Nội dung câu cũ trên máy chủ đã có sẵn chữ này, nên chỉ nối thêm khi chưa có.
       const nhan = c.noi_dung + (c.bat_buoc || KHONG_BAT_BUOC.test(c.noi_dung) ? '' : ' (không bắt buộc)');
@@ -116,6 +117,7 @@ function moPhieu(f, sauKhi) {
       const loi = oLoi.querySelector('textarea').value.trim();
       if (coLoi && LOI_GUI_BAT_BUOC && !loi) return toast('Bạn chưa viết lời gửi gắm cho tập huấn viên.', true);
       const ky = oKy.querySelector('input').checked;
+      if (f.danh_gia_thv && !f.thv && !await xacNhan({ tieuDe: 'Gửi khi chưa quét mã?', chu: 'Gửi rồi thì không quét mã tập huấn viên được nữa, và phiếu không gắn với tập huấn viên của bạn.', nut: 'Vẫn gửi' })) return;
       const gui = f.danh_gia_thv ? () => S.db.guiPhieuKemLoi(f.id, tl, coLoi ? loi : '', coLoi && ky) : () => S.db.guiPhieuDot(f.id, tl);
       if (await thu(gui, 'Đã gửi phiếu')) { s.dong(); if (sauKhi) sauKhi(); }
     } }, 'Gửi phiếu'),
@@ -255,7 +257,8 @@ export async function manHVHomNay(vung) {
     if (z && (z.link || z.qr)) zalo.push(Object.assign({ dot_ten: d.ten }, z));
   }
   const nay = tc && tc.bay_gio ? new Date(tc.bay_gio).getTime() : Date.now() + (S.lech || 0);
-  const buoiGan = (tc && tc.buoi_gan) || [];
+  // Chỉ buổi của mình: buổi không cần chọn ca, ca đã chọn, hoặc đã điểm danh (máy chủ trả mọi buổi của đợt trong 30 giờ tới).
+  const buoiGan = ((tc && tc.buoi_gan) || []).filter(b => !b.can_dang_ky || b.toi_dang_ky || b.toi_vao);
   const canChon = (tc && tc.can_chon) || [];
   const lai = () => manHVHomNay(vung);
   const hanPhieu = (p) => p.han_rieng || p.han;
@@ -266,13 +269,14 @@ export async function manHVHomNay(vung) {
     const kt = b.ket_thuc ? new Date(b.ket_thuc).getTime() : bd + 4 * 3600e3;
     return { bd, dang: nay >= bd - 30 * 60e3 && nay <= kt + 60 * 60e3 };
   };
-  // Việc cần làm bây giờ (tối đa ba dòng): điểm danh, ghép tập huấn viên, gửi phiếu.
+  // Việc cần làm bây giờ: điểm danh, ghép tập huấn viên, gửi phiếu.
   const viecCan = [
     ...buoiGan.filter(b => !b.toi_vao && !b.dong && khungGio(b).dang).map(b => dong({ tieu: 'Mở mã điểm danh', phu: b.ten, truoc: icon('qr'), onclick: moMaCuaToi })),
     ...buoiGan.filter(b => b.phan === 'thuc_hanh' && b.toi_vao && !b.thv && !b.dong).map(b => dong({ tieu: 'Quét mã tập huấn viên', phu: b.ten, truoc: icon('qr'), href: '#hom-nay/quet-thv/' + b.id })),
-    ...phieu.map(p => dong({ tieu: 'Gửi phiếu ' + p.ten, phu: [hanPhieu(p) ? 'hạn ' + ngayGio(hanPhieu(p)) : null, p.cong_nhan ? 'để buổi được công nhận' : null].filter(Boolean).join(' · ') || null,
+    ...phieu.map(p => dong({ tieu: p.ten,
+      phu: [hanPhieu(p) ? 'Gửi trước ' + ngayGio(hanPhieu(p)) : null, p.cong_nhan ? 'để buổi được công nhận' : null].filter(Boolean).join(' · ') || null,
       truoc: icon('phieu'), onclick: () => moPhieu(p, lai) }))
-  ].slice(0, 3);
+  ];
 
   const theBuoi = (b) => {
     const { bd, dang: dangTrongBuoi } = khungGio(b);
@@ -333,14 +337,8 @@ export async function manHVHomNay(vung) {
 
     canChon.length ? nhom('Cần chọn ca', canChon.map(hangChon)) : null,
 
-    phieu.length ? nhom('Phiếu đánh giá đang mở', phieu.map(p => dong({
-      tieu: p.ten,
-      phu: [p.dot_ma, p.an_danh ? 'ẩn danh' : 'có tên', `${p.so_cau} câu`, hanPhieu(p) ? 'hạn ' + ngay(hanPhieu(p)) : null, p.cong_nhan ? 'Gửi phiếu để buổi được công nhận' : null].filter(Boolean).join(' · '),
-      truoc: icon('phieu'), onclick: () => moPhieu(p, lai)
-    }))) : null,
-
     mo.length && !viecCan.length && !buoiGan.length && !canChon.length && !phieu.length && !phieuGiay.length
-      ? h('div', { class: 'bang-tin xanh' }, 'Bây giờ không có việc gì cần làm. Tới giờ buổi học, nút điểm danh sẽ hiện ngay ở đây. Lịch cả đợt nằm ở tab Lịch.')
+      ? h('div', { class: 'bang-tin xanh' }, 'Bây giờ không có việc gì cần làm. Tới giờ buổi học, nút điểm danh sẽ hiện ngay ở đây. Lịch cả khóa nằm ở tab Lịch học.')
       : null,
 
     tc && tc.thong_bao_moi ? nhom(null, dong({
@@ -361,11 +359,11 @@ export async function manHVHomNay(vung) {
     S.toi.chi_doc && ds.length ? h('div', { class: 'bang-tin' },
       'Các đợt của bạn đã kết thúc nên tài khoản đang ở chế độ chỉ xem. Khi bạn đăng ký đợt mới và Ban tổ chức nạp danh sách, tài khoản mở lại bằng chính mật khẩu này.') : null,
 
-    xong.length ? h('p', { class: 'chu-nho', style: 'margin-bottom:22px' }, 'Kết quả và giấy chứng nhận của các đợt đã xong sẽ hiện ở mục này khi Ban tổ chức nhập điểm và duyệt.') : null,
+    xong.length ? h('p', { class: 'chu-nho', style: 'margin-bottom:22px' }, 'Kết quả và giấy chứng nhận của các đợt đã xong sẽ hiện ở tab Kết quả khi Ban tổ chức nhập điểm và duyệt.') : null,
 
     nhom(null,
       dong({ tieu: 'Mã điểm danh của tôi', truoc: icon('qr'), onclick: moMaCuaToi }),
-      ds.length ? dong({ tieu: 'Gửi thắc mắc, phản hồi', phu: 'Ban tổ chức đợt đọc và trả lời ngay trong app',
+      ds.length ? dong({ tieu: 'Gửi thắc mắc, phản hồi', phu: 'Gửi cho Ban tổ chức đợt',
         truoc: icon('don'), onclick: () => guiYeuCau((mo[0] || ds[0]).id, lai) }) : null),
 
     h('p', { class: 'chu-nho giua-chu' }, 'CLB Ngoại Khoa Trưng Vương · Đón Nhận – Trưởng thành – Trao lại'));
@@ -409,7 +407,7 @@ async function manHVKhoa(vung, id) {
       dong({ tieu: 'Lịch học', phu: buoi.length ? `${buoi.length} buổi` : 'Chưa có buổi nào', truoc: icon('lich'), href: '#lich/' + d.id }),
       dong({ tieu: 'Tài liệu và checklist', truoc: icon('test'), href: '#tai-lieu/' + d.id }),
       dong({ tieu: 'Kết quả', phu: 'Điểm, tiêu chí hoàn thành, giấy chứng nhận', truoc: icon('sao'), href: '#ket-qua/' + d.id }),
-      d.trang_thai !== 'soan' ? dong({ tieu: 'Gửi thắc mắc, phản hồi', phu: 'Ban tổ chức khóa này đọc và trả lời trong app', truoc: icon('don'), onclick: () => guiYeuCau(d.id) }) : null),
+      d.trang_thai !== 'soan' ? dong({ tieu: 'Gửi thắc mắc, phản hồi', phu: 'Gửi cho Ban tổ chức khóa này', truoc: icon('don'), onclick: () => guiYeuCau(d.id) }) : null),
 
     z && (z.link || z.qr) ? h('div', { class: 'the-buoi' },
       h('div', { class: 'nhan' }, 'Nhóm Zalo của lớp'),
