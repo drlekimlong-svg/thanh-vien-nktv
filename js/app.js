@@ -43,7 +43,7 @@ const TAB = [
 // Học viên các đợt tập huấn dùng bộ tab riêng: không có lịch CLB, post-test, quản lý.
 const TAB_HV = [
   { id: 'hom-nay', ten: 'Hôm nay', icon: 'hom_nay' },
-  { id: 'lich', ten: 'Lịch học', icon: 'lich' },
+  { id: 'lich', ten: 'Khóa học', icon: 'lich', cung: ['khoa'] },
   { id: 'tai-lieu', ten: 'Tài liệu', icon: 'test' },
   { id: 'ket-qua', ten: 'Kết quả', icon: 'sao' },
   { id: 'ho-so', ten: 'Hồ sơ', icon: 'ho_so' }
