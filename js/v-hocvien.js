@@ -10,7 +10,7 @@ import { moMaCuaToi, moThongBao } from './v-homnay.js';
 import { moDuLieuCuaToi } from './v-dulieu.js';
 import { manCauHoi, moChecklist, soMucChecklist, hangTaiLieu } from './v-tronggio.js';
 import { khoiBaiGiay, manBaiGiay } from './v-baigiay.js';
-import { PHAN, MUC, LOAI_YC, giuNam, theKhoaHoc, anhDauKhoa, nhanDien, boKhoa, veDiemDanh } from './dot-chung.js';
+import { PHAN, MUC, LOAI_YC, TT_YC, giuNam, theKhoaHoc, anhDauKhoa, nhanDien, boKhoa, veDiemDanh } from './dot-chung.js';
 
 const TRANG_THAI = { soan: 'Chưa mở', mo: 'Đang mở', ket_thuc: 'Đã kết thúc' };
 // Nhãn trên thẻ khóa học, nói theo phía học viên.
@@ -51,9 +51,26 @@ function guiYeuCau(dotId, sauKhi) {
     h('div', { class: 'nhom' },
       oChon('Loại', Object.keys(LOAI_YC).map(k => [k, LOAI_YC[k]]), 'thac_mac', { name: 'loai' }),
       oNhap('Nội dung', { the: 'textarea', name: 'nd', rows: 6, maxlength: 4000, required: true })),
-    h('p', { class: 'chu-nho', style: 'margin-bottom:14px' }, 'Ô này chỉ nhận chữ, không gửi được tệp hay ảnh. Đừng ghi thông tin sức khỏe hay giấy tờ cá nhân vào đây; nếu cần gửi giấy tờ, nhắn Ban tổ chức để đưa trực tiếp.'),
+    h('p', { class: 'chu-nho', style: 'margin-bottom:14px' }, 'Câu trả lời của Ban tổ chức hiện ở tab Khóa học, mục Thắc mắc của bạn. Ô này chỉ nhận chữ, không gửi được tệp hay ảnh. Đừng ghi thông tin sức khỏe hay giấy tờ cá nhân vào đây; nếu cần gửi giấy tờ, nhắn Ban tổ chức để đưa trực tiếp.'),
     h('button', { class: 'nut day', type: 'submit' }, 'Gửi'));
   const s = moSheet({ tieuDe: 'Gửi cho Ban tổ chức', noiDung: f });
+}
+
+/** Thắc mắc học viên đã gửi trong một khóa, kèm câu trả lời của Ban tổ chức (máy chủ chỉ trả của chính mình). */
+async function moThacMac(d) {
+  const tat = await S.db.dsYeuCauDot(d.id).catch(() => null);
+  if (tat === null) return toast('Chưa tải được thắc mắc. Kiểm tra mạng rồi thử lại.', true);
+  const ds = tat.filter(y => y.la_cua_toi);   // máy chủ đã lọc; lọc thêm để không bao giờ hiện thắc mắc của người khác
+  const s = moSheet({ tieuDe: 'Thắc mắc của bạn', noiDung: h('div', null,
+    ds.length ? ds.map(y => h('div', { class: 'nhom', style: 'padding:12px 14px' },
+      h('div', { class: 'chu-nho', style: 'margin-bottom:4px' }, [LOAI_YC[y.loai], ngayGio(y.luc)].filter(Boolean).join(' · '), ' ',
+        h('span', { class: 'the-nhan ' + ((TT_YC[y.trang_thai] || [])[1] || '') }, (TT_YC[y.trang_thai] || [y.trang_thai])[0])),
+      h('div', { class: 'noi-dung-tb' }, y.noi_dung),
+      y.tra_loi
+        ? h('div', { class: 'bang-tin xanh', style: 'margin-top:10px' }, 'Ban tổ chức trả lời: ', y.tra_loi)
+        : h('p', { class: 'chu-nho', style: 'margin-top:8px' }, 'Chưa có trả lời.')))
+      : rong('Bạn chưa gửi thắc mắc nào trong khóa này.'),
+    d.trang_thai !== 'soan' ? h('button', { class: 'nut day', type: 'button', style: 'margin-top:8px', onclick: () => { s.dong(); guiYeuCau(d.id); } }, 'Gửi thắc mắc mới') : null) });
 }
 
 /* ---------- Làm phiếu đánh giá ---------- */
@@ -219,9 +236,11 @@ async function manHVKetQua(vung, loc) {
         dong({ tieu: 'Điểm tổng', sau: d.diem_tong === null || d.diem_tong === undefined ? '–' : soVN(d.diem_tong, 2) + '/10', muiTen: false })
       ]) : null,
       (d.tieu_chi || []).length ? nhom('Tiêu chí hoàn thành', d.tieu_chi.map(tc => dong({
-        tieu: tc.ten, phu: tc.cot_loi ? 'Cốt lõi' : 'Bổ sung',
-        sau: h('span', { class: 'the-nhan ' + (tc.dat ? 'dung' : 'vang') }, tc.dat ? 'Đạt' : 'Chưa đạt'), muiTen: false
+        tieu: tc.ten, phu: (tc.cot_loi ? 'Cốt lõi' : 'Bổ sung') + (tc.dat ? '' : ' · Xem lịch, phiếu ở Khóa học'),
+        sau: h('span', { class: 'the-nhan ' + (tc.dat ? 'dung' : 'vang') }, tc.dat ? 'Đạt' : 'Chưa đạt'),
+        ...(tc.dat ? { muiTen: false } : { href: '#lich/' + d.dot_id })
       }))) : null,
+      d.trang_thai !== 'soan' ? nhom(null, dong({ tieu: 'Gửi thắc mắc về kết quả', truoc: icon('don'), onclick: () => guiYeuCau(d.dot_id) })) : null,
       d.chung_nhan ? nhom('Giấy chứng nhận',
         dong({ tieu: 'Kết quả', sau: h('span', { class: 'the-nhan ' + MUC[d.chung_nhan.muc][1] }, MUC[d.chung_nhan.muc][0]), muiTen: false }),
         d.chung_nhan.ghi_chu ? dong({ tieu: 'Ghi chú trên giấy', phu: d.chung_nhan.ghi_chu, muiTen: false }) : null,
@@ -232,7 +251,7 @@ async function manHVKetQua(vung, loc) {
           : dong({ tieu: 'Giấy đã thu hồi', phu: 'Hỏi Ban tổ chức đợt nếu bạn cần biết vì sao', muiTen: false })) : null,
       !d.chung_nhan ? h('p', { class: 'chu-nho', style: 'margin-bottom:18px' }, 'Ban tổ chức chưa cấp giấy cho đợt này.') : null
     ]),
-    ds.length ? h('p', { class: 'chu-nho', style: 'margin-bottom:22px' }, 'Điểm và tiêu chí ở đây là bản app tính theo dữ liệu hiện có. Thấy sai thì gửi thắc mắc cho Ban tổ chức ở tab Hôm nay.') : null);
+    ds.length ? h('p', { class: 'chu-nho', style: 'margin-bottom:22px' }, 'Điểm và tiêu chí ở đây là bản app tính theo dữ liệu hiện có. Thấy sai thì chạm Gửi thắc mắc về kết quả ở khóa đó.') : null);
 }
 
 /* ---------- Việc cần làm bây giờ ---------- */
@@ -529,7 +548,8 @@ async function manHVKhoaHoc(vung, id) {
         tbs.filter(x => x.ghim).map(x => dong({ tieu: x.tieu_de, truoc: icon('ghim'), onclick: () => moThongBao(x) })),
         dong({ tieu: 'Tất cả thông báo', truoc: icon('chuong'), onclick: () => moThongBaoHV() }),
         moKhoa ? dong({ tieu: 'Nhóm Zalo của lớp', truoc: icon('nguoi'), onclick: () => moZalo(d) }) : null,
-        d.trang_thai !== 'soan' ? dong({ tieu: 'Gửi thắc mắc, phản hồi', phu: 'Gửi cho Ban tổ chức khóa này', truoc: icon('don'), onclick: () => guiYeuCau(d.id) }) : null),
+        d.trang_thai !== 'soan' ? dong({ tieu: 'Gửi thắc mắc, phản hồi', phu: 'Gửi cho Ban tổ chức khóa này', truoc: icon('don'), onclick: () => guiYeuCau(d.id) }) : null,
+        d.trang_thai !== 'soan' ? dong({ tieu: 'Thắc mắc của bạn', phu: 'Xem câu trả lời của Ban tổ chức', truoc: icon('chuong'), onclick: () => moThacMac(d) }) : null),
 
       buoi.length ? h('div', { class: 'nhan-nhom' }, 'Lịch học') : null,   // chưa có buổi thì vé điểm danh bên dưới đã báo
       sap.length ? nhom('Sắp tới', sap.map(b => hang(d, b, buoi))) : null,
@@ -556,9 +576,11 @@ async function manHVTaiLieu(vung, loc) {
     const [tl, ck] = await Promise.all([S.db.dsTaiLieuDot(d.id).catch(() => []), S.db.dsChecklistDot(d.id).catch(() => [])]);
     theoDot.push({ d, tl, ck });
   }
+  const hien = theoDot.filter(({ d, tl, ck }) => tl.length || ck.length || d.trang_thai === 'mo');
   trongKhoa(vung, loc,
     h('h1', { class: 'tieu-de-lon' }, 'Tài liệu'),
-    theoDot.map(({ d, tl, ck }) => [
+    !hien.length ? rong('Chưa có tài liệu nào.') : null,
+    hien.map(({ d, tl, ck }) => [
       h('div', { class: 'nhan-nhom' }, d.ma),
       tl.length ? nhom('Tài liệu', tl.map(x => hangTaiLieu(x))) : null,
       ck.length ? nhom('Checklist', ck.map(x => dong({
@@ -620,7 +642,7 @@ export async function manHVHoSo(vung) {
       dong({ tieu: 'Tài khoản', sau: t.chi_doc ? 'Chỉ xem' : 'Đang dùng được', muiTen: false })),
     ds.length ? nhom('Đợt đã đăng ký', ds.map(d => dong({
       tieu: d.ten, phu: `${d.ma} · ${khoang(d)}`,
-      sau: h('span', { class: 'the-nhan ' + LOP_TT[d.trang_thai] }, TRANG_THAI[d.trang_thai]), muiTen: false
+      sau: h('span', { class: 'the-nhan ' + LOP_TT[d.trang_thai] }, TRANG_THAI[d.trang_thai]), href: '#lich/' + d.id
     }))) : rong('Chưa có đợt nào.'),
     h('p', { class: 'chu-nho', style: 'margin-bottom:22px' }, 'Sai thông tin thì nhắn Ban tổ chức đợt sửa, vì danh sách do Ban tổ chức nạp. Chuyên cần chỉ tính các buổi Ban tổ chức đã đóng.'),
     nhom('Tài khoản',

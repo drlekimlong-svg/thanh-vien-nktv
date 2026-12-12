@@ -203,7 +203,9 @@ export function demo(vai) {
   /* ---------- Sau buổi (migration 0015): yêu cầu, bài thi, phiếu, tiêu chí, chứng nhận ---------- */
   const yeuCau = [
     { id: 'y1', dot_id: 'o1', nguoi: 'h3', loai: 'thac_mac', noi_dung: 'Em bận ca trực đúng giờ thực hành, đổi ca được không ạ?', luc: new Date(nay - 4 * 3600e3).toISOString(), trang_thai: 'moi', tra_loi: null, tra_loi_luc: null },
-    { id: 'y2', dot_id: 'o1', nguoi: 'h1', loai: 'phan_hoi', noi_dung: 'Buổi lý thuyết hơi nhanh ở phần quai ruột ạ.', luc: new Date(nay - 26 * 3600e3).toISOString(), trang_thai: 'xong', tra_loi: 'Cảm ơn bạn, buổi sau tập huấn viên sẽ đi chậm phần đó.', tra_loi_luc: new Date(nay - 20 * 3600e3).toISOString() }
+    { id: 'y2', dot_id: 'o1', nguoi: 'h1', loai: 'phan_hoi', noi_dung: 'Buổi lý thuyết hơi nhanh ở phần quai ruột ạ.', luc: new Date(nay - 26 * 3600e3).toISOString(), trang_thai: 'xong', tra_loi: 'Cảm ơn bạn, buổi sau tập huấn viên sẽ đi chậm phần đó.', tra_loi_luc: new Date(nay - 20 * 3600e3).toISOString() },
+    { id: 'y3', dot_id: 'o1', nguoi: 'h0', loai: 'thac_mac', noi_dung: 'Em đến trễ 15 phút buổi thực hành thì có được điểm danh không ạ?', luc: new Date(nay - 30 * 3600e3).toISOString(), trang_thai: 'xong', tra_loi: 'Được bạn nhé, nhưng nhớ quét mã tập huấn viên ngay khi vào nhóm.', tra_loi_luc: new Date(nay - 28 * 3600e3).toISOString() },
+    { id: 'y4', dot_id: 'o1', nguoi: 'h0', loai: 'phan_hoi', noi_dung: 'Phòng 508 hơi nóng ạ.', luc: new Date(nay - 2 * 3600e3).toISOString(), trang_thai: 'moi', tra_loi: null, tra_loi_luc: null }
   ];
   const baiThi = [
     { id: 'bt1', dot_id: 'o1', ma: 'VIET', ten: 'Bài viết', thang: 10, trong_so: 70, thu_tu: 1 },
