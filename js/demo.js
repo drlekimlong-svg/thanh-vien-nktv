@@ -46,6 +46,8 @@ export function demo(vai) {
     { id: 'bd6', dot_id: 'o1', ten: 'Thực hành ca đang diễn ra', bat_dau: new Date(nay - 50 * 60e3).toISOString(), ket_thuc: new Date(nay + 2 * 3600e3).toISOString(), dia_diem: 'Phòng đọc phim', noi_dung: null, nhom_truc: null, chu_tri: null, tre_sau_phut: 10, ra_sau_phut: null, tinh_chuyen_can: true, dong: false, phan: 'thuc_hanh', nhom_chon: null, can_dang_ky: false, suc_chua: null, mo_dang_ky_tu: null, han_dang_ky: null },
     { id: 'bd4', dot_id: 'o1', ten: 'Lượng giá cuối đợt', bat_dau: new Date(nay + 20 * ngay).toISOString(), ket_thuc: null, dia_diem: null, noi_dung: null, nhom_truc: null, chu_tri: null, tre_sau_phut: 5, ra_sau_phut: null, tinh_chuyen_can: true, dong: false, phan: 'luong_gia', nhom_chon: null, can_dang_ky: false, suc_chua: null, mo_dang_ky_tu: null, han_dang_ky: null }
   );
+  // Gói 5: mọi chế độ demo thử nhánh "vào" của tự điểm danh; bd1 đã bắt đầu quá 30 phút nên thêm buổi mới bắt đầu sau giờ máy 5 phút (khung vào mở từ 30 phút trước).
+  buoi.push({ id: 'bd7', dot_id: 'o1', ten: 'Lý thuyết X-quang ngực', bat_dau: new Date(nay + 5 * 60e3).toISOString(), ket_thuc: new Date(nay + 125 * 60e3).toISOString(), dia_diem: 'Giảng đường 3', noi_dung: null, nhom_truc: null, chu_tri: null, tre_sau_phut: 10, ra_sau_phut: 60, tinh_chuyen_can: true, dong: false, phan: 'ly_thuyet', nhom_chon: null, can_dang_ky: false, suc_chua: null, mo_dang_ky_tu: null, han_dang_ky: null });
   const dd = [{ buoi_id: 'b1', thanh_vien_id: 't0', luc: buoi[0].bat_dau, cach: 'qr' }, { buoi_id: 'b1', thanh_vien_id: 't2', luc: new Date(new Date(buoi[0].bat_dau).getTime() + 15 * 60e3).toISOString(), cach: 'qr' }];
   [1, 3, 5, 6, 7, 8, 10, 11, 13, 14].forEach((i, k) => dd.push({ buoi_id: 'b1', thanh_vien_id: 't' + i, luc: new Date(new Date(buoi[0].bat_dau).getTime() + (k % 4 === 3 ? 20 : 2) * 60e3).toISOString(), cach: 'qr' }));
   // Buổi đang diễn ra: vài người đã điểm danh để thử bảng đếm theo cấp và công cụ gọi ngẫu nhiên.
@@ -411,6 +413,48 @@ export function demo(vai) {
       const r = tt(b, t);
       return { ok: true, moi: !cu, ra: la_ra, du_gio, con_phut, id: t.id, ma: t.ma, ho_ten: t.ho_ten, gen: t.gen ?? null, nha: t.nha ?? null, cap: t.cap ?? null,
         loai: t.loai, hoat_dong: t.hoat_dong, luc: r.luc, ra_luc: r.ra_luc, cach, tre_phut: r.tre_phut };
+    },
+    // Gói 5 (0043): học viên tự quét mã người được giao điểm danh chiếu. Thứ tự kiểm và câu báo theo mục C1 của đặc tả.
+    async tuDiemDanh(buoiId, chuoi) {
+      await gioi(150);
+      const t = hv.find(x => x.id === hvDangNhap), b = buoi.find(x => x.id === buoiId);
+      const bao = (loi, o) => Object.assign({ ok: false, loi }, o);
+      if (!t) return bao('Mã chiếu chỉ dành cho học viên. Thành viên CLB nhờ Ban tổ chức quét Mã điểm danh của mình.');
+      if (!b) return bao('Không tìm thấy buổi này.');
+      if (!b.dot_id) return bao('Buổi sinh hoạt CLB không dùng mã chiếu. Nhờ người điểm danh quét mã của bạn.');
+      if (!dotHv.some(x => x.dot_id === b.dot_id && x.thanh_vien_id === t.id && x.trang_thai === 'ghi_danh')) return bao('Bạn không có tên trong khóa học của buổi này.');
+      if (b.phan === 'luong_gia') return bao('Ca lượng giá điểm danh ở cửa. Đưa Mã điểm danh của bạn cho Ban tổ chức quét.');
+      if (b.can_dang_ky && !dangKy.some(k => k.buoi_id === b.id && k.thanh_vien_id === t.id)) return bao('Bạn chưa đăng ký ca “' + b.ten + '”. Báo Ban tổ chức để được xếp vào ca này.');
+      if (!dotDangMo(b.dot_id)) return bao('Khóa học này không còn mở.');
+      if (b.dong) return bao('Buổi đã đóng. Nhờ Ban tổ chức nếu cần sửa.');
+      const nayMs = Date.now(), bd = new Date(b.bat_dau).getTime(), kt = b.ket_thuc ? new Date(b.ket_thuc).getTime() : bd + 4 * 3600e3;
+      if (nayMs < bd - 30 * 60e3 || nayMs > kt + 2 * 3600e3) return bao('Chưa tới giờ hoặc đã quá giờ điểm danh của buổi “' + b.ten + '”.');
+      const chu = String(chuoi || '').trim();
+      if (/^NKTV1\./i.test(chu)) return bao('Đây là mã điểm danh của một người, không phải mã Ban tổ chức chiếu. Hãy quét mã trên màn hình chiếu.');
+      const m = chu.match(/^NKTV2\.([^.]+)\.(\d+)\.([0-9a-f]{12})$/i);
+      if (!m) return bao('Mã không đọc được. Hướng camera vào mã trên màn hình chiếu rồi quét lại.');
+      const nc = tv.find(x => x.ma === m[1]);
+      const sai = 'Mã đang chiếu không phải của buổi “' + b.ten + '”. Kiểm tra màn hình chiếu đúng ca của bạn, hoặc báo Ban tổ chức.';
+      if (!nc || m[3].toLowerCase() !== await kyMa('chieu.' + buoiId, m[2], 'demo-' + nc.id)) return bao(sai);
+      const lech = nayMs / 1000 - Number(m[2]) * 20;
+      if (lech < -30 || lech > 40) return bao('Mã đã hết hạn, có thể là ảnh chụp. Quét mã đang chiếu trên màn hình.', { het_han: true });
+      // Không thêm điều kiện user_id: thành viên giả đều có user_id null.
+      if (!(nc.hoat_dong && (nc.vai_tro === 'quan_tri' || nc.cap === 'Ban cố vấn' || dotBtc.some(x => x.dot_id === b.dot_id && x.thanh_vien_id === nc.id && ['truong_ban', 'thu_ky', 'diem_danh'].includes(x.vai))))) return bao('Mã này không do người được giao điểm danh buổi này chiếu. Báo Ban tổ chức.');
+      const cu = dd.find(x => x.buoi_id === buoiId && x.thanh_vien_id === t.id), luc = new Date(nayMs).toISOString();
+      if (!cu && nayMs > bd + 30 * 60e3) return bao('Đã quá giờ tự điểm danh vào buổi “' + b.ten + '”. Gặp Ban tổ chức để được quét Mã điểm danh của bạn.');
+      const coRa = b.ra_sau_phut !== null && b.ra_sau_phut !== undefined;
+      let la_ra = false, con_phut = null, du_gio = null;
+      if (!cu) dd.push({ buoi_id: buoiId, thanh_vien_id: t.id, luc, cach: 'tu_quet', ra_luc: null });
+      else if (!coRa || nayMs - new Date(cu.luc).getTime() < 10 * 60e3) cu.luc = new Date(Math.min(new Date(cu.luc).getTime(), nayMs)).toISOString();   // trùng
+      else {
+        cu.ra_luc = !cu.ra_luc || nayMs > new Date(cu.ra_luc).getTime() ? luc : cu.ra_luc;
+        la_ra = true;
+        du_gio = new Date(cu.ra_luc).getTime() >= new Date(cu.luc).getTime() + b.ra_sau_phut * 60e3;
+        if (!du_gio) con_phut = Math.max(1, Math.ceil((new Date(cu.luc).getTime() + b.ra_sau_phut * 60e3 - new Date(cu.ra_luc).getTime()) / 60e3));
+      }
+      const r = tt(b, t);
+      return { ok: true, moi: !cu, ra: la_ra, du_gio, con_phut, id: t.id, ma: t.ma, ho_ten: t.ho_ten, gen: t.gen ?? null, nha: t.nha ?? null, cap: t.cap ?? null,
+        loai: t.loai, hoat_dong: t.hoat_dong, luc: r.luc, ra_luc: r.ra_luc, cach: r.cach, tre_phut: r.tre_phut };
     },
     async datGioRa(bId, tvId, luc) {
       if (!duocQuet(bId)) throw new Error('Bạn chưa được giao điểm danh buổi này');

@@ -10,3 +10,24 @@
 .btc-khoi p { margin: 4px 0 0; white-space: pre-wrap; line-height: 1.4; }
 .btc-khoi b { font-size: 0.8125rem; color: var(--chu-2); }
 .btc-ds-chon { max-height: 40vh; overflow-y: auto; margin-bottom: 12px; }
+
+/* Trang chiếu mã điểm danh (Gói 5). Riêng vùng QR dùng trắng/đen cố định, ngoại lệ với "màu chỉ qua biến":
+   máy chiếu cần tương phản cao nhất ở cả chế độ tối. Dải vàng .cm-vang cũng dùng màu cố định vì cùng lý do. */
+.chieu-ma { position: fixed; inset: 0; z-index: 90; display: grid; grid-template-rows: auto 1fr auto; gap: 1.5vh; padding: 2vh 3vw; background: var(--nen); color: var(--chu); overflow: hidden; }
+.chieu-ma .cm-dau { text-align: center; }
+.chieu-ma .cm-logo { position: absolute; top: 1.5vh; left: 1.5vw; height: 6vh; margin: 0; }   /* góc trái, đối xứng nút: không tốn chiều cao của khung QR */
+.chieu-ma .cm-ten { font-size: clamp(1.5rem, 4vh, 3rem); font-weight: 700; line-height: 1.15; }
+.chieu-ma .cm-phu { font-size: clamp(1rem, 2.2vh, 1.5rem); color: var(--chu-2); }
+.chieu-ma .cm-huong { font-size: clamp(1rem, 2.4vh, 1.6rem); margin-top: 0.6vh; }
+.chieu-ma .cm-vang { background: #fde68a; color: #422006; border-radius: 12px; padding: 0.8vh 1.2vw; margin: 1vh auto 0; max-width: 90%; font-weight: 600; font-size: clamp(0.9rem, 2vh, 1.4rem); }
+.chieu-ma .cm-giua { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 0; gap: 1.5vh; }
+.chieu-ma .cm-qr { width: min(56vh, 60vw); aspect-ratio: 1; background: #fff; color: #000; padding: calc(min(56vh, 60vw) * .145); box-sizing: border-box; border-radius: 12px; display: flex; }
+.chieu-ma .cm-qr svg { width: 100%; height: 100%; display: block; }
+.chieu-ma .chieu-vach { width: min(56vh, 60vw); height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--chu) 15%, transparent); overflow: hidden; }
+.chieu-ma .chieu-vach i { display: block; height: 100%; background: var(--chinh); transform-origin: left; }
+.chieu-ma .cm-gio { font-variant-numeric: tabular-nums; font-size: clamp(1rem, 2.4vh, 1.6rem); color: var(--chu-2); }
+.chieu-ma .cm-chan { text-align: center; }
+.chieu-ma .cm-so { font-size: clamp(2rem, 7vh, 5rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.chieu-ma .cm-so-ra { font-size: clamp(1rem, 2.6vh, 1.8rem); color: var(--chu-2); }
+.chieu-ma .cm-nut { position: absolute; top: 1.5vh; right: 1.5vw; display: flex; gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .chieu-ma .chieu-vach i { transition: none; } }

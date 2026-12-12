@@ -28,6 +28,7 @@ const thanh = (tieu, href, nhan) =>
 export async function tuyenHocVien(vung, tab, con = []) {
   if (tab === 'hom-nay' && con[0] === 'cau-hoi') return manHVCauHoi(vung, con[1], con[2]);
   if (tab === 'hom-nay' && con[0] === 'quet-thv') return manQuetThv(vung, con[1]);
+  if (tab === 'hom-nay' && con[0] === 'quet-chieu') return manQuetChieu(vung, con[1]);
   if (tab === 'hom-nay' && con[0] === 'phieu') return manBaiGiay(vung, con[1]);
   // #lich/<id> hoặc #khoa/<id>: trang Khóa học của một khóa. #tai-lieu/<id>, #ket-qua/<id>: chỉ khóa đó.
   if (tab === 'lich' && con[1] === 'cau-hoi') return manHVCauHoi(vung, con[0], con[2], '#lich/' + con[0], 'Khóa học');
@@ -197,6 +198,76 @@ async function manQuetThv(vung, buoiId) {
     h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:20px' }, 'Nhờ tập huấn viên mở “Mã điểm danh của tôi” trong app của họ, rồi đưa mã vào khung.'));
 }
 
+/* ---------- Quét mã Ban tổ chức chiếu trên màn hình chiếu (#hom-nay/quet-chieu/<buổi>) ---------- */
+async function manQuetChieu(vung, buoiId) {
+  const tc = await S.db.hvTrangChu().catch(() => null);
+  const b = ((tc && tc.buoi_gan) || []).find(x => x.id === buoiId);
+  const lui = thanh('Quét mã màn hình chiếu', '#hom-nay', 'Hôm nay');
+  if (!b || b.dong || b.phan === 'luong_gia') return dat(vung, lui, rong('Không thấy buổi này trong các buổi có thể tự điểm danh của bạn.'));
+
+  const nay = tc.bay_gio ? new Date(tc.bay_gio).getTime() : Date.now() + (S.lech || 0);
+  const mocVao = new Date(b.bat_dau).getTime() + 30 * 60e3;
+  const coRa = b.ra_sau_phut !== null && b.ra_sau_phut !== undefined;
+  const mocRa = b.toi_vao && coRa ? new Date(b.toi_vao).getTime() + b.ra_sau_phut * 60e3 : null;
+  const lanDau = '#hom-nay/quet-chieu/' + buoiId;
+
+  const video = h('video', { playsinline: true, muted: true });
+  const baoCam = h('div', { class: 'bao' }, 'Bấm “Bật máy quét”, rồi đưa camera vào mã trên màn hình chiếu.');
+  const ketQua = h('div', { 'aria-live': 'polite' });
+  let tatMay = null, dangGui = false, cuoi = { k: '', t: 0 };
+  const hien = (loai, tieu, phu) => dat(ketQua, h('div', { class: 'ket-qua-quet ' + loai }, h('div', { class: 'tieu' }, tieu), phu ? h('div', { class: 'phu' }, phu) : null));
+
+  async function nhanMa(chu) {
+    if (dangGui || (chu === cuoi.k && Date.now() - cuoi.t < 4000)) return;   // cùng một mã đang trước camera: im lặng
+    cuoi = { k: chu, t: Date.now() }; dangGui = true;
+    try {
+      const r = await S.db.tuDiemDanh(buoiId, chu);
+      if (r && r.ok) {
+        let loai = 'ok', tieu, phu = null;
+        if (r.moi) { tieu = 'Đã điểm danh vào lúc ' + gio(r.luc); if (r.tre_phut > 0) phu = 'Trễ ' + r.tre_phut + ' phút'; }
+        else if (r.ra && r.du_gio) tieu = 'Đã điểm danh ra lúc ' + gio(r.ra_luc);
+        else if (r.ra) { loai = 'tre'; tieu = 'Đã ghi giờ ra ' + gio(r.ra_luc); phu = 'Còn thiếu ' + r.con_phut + ' phút mới đủ giờ tính hoàn thành buổi. Lúc về quét lại thì lấy giờ muộn hơn.'; }
+        else tieu = 'Bạn đã điểm danh vào lúc ' + gio(r.luc);
+        kieu(loai); noi(tieu);
+        hien(loai === 'tre' ? 'canh' : 'ok', tieu, phu);
+        if (tatMay) { tatMay(); tatMay = null; }
+        setTimeout(() => { if (location.hash === lanDau) location.hash = '#hom-nay'; }, 1500);
+        return;
+      }
+      kieu('loi'); hien('loi', (r && r.loi) || 'Không điểm danh được, thử quét lại.');
+    } catch (e) {
+      kieu('loi'); hien('loi', e.message || 'Không điểm danh được, thử quét lại.');
+    }
+    dangGui = false;
+  }
+
+  const nutCam = h('button', { class: 'nut', type: 'button', onclick: async () => {
+    if (tatMay) { tatMay(); tatMay = null; nutCam.textContent = 'Bật máy quét'; baoCam.hidden = false; return; }
+    moAmThanh(); baoCam.textContent = 'Đang mở camera…'; baoCam.hidden = false;
+    try { tatMay = await batMayQuet(video, nhanMa); baoCam.hidden = true; nutCam.textContent = 'Tắt máy quét'; }
+    catch (e) { baoCam.textContent = /Chụp ảnh mã/.test(e.message) ? 'Mở app bằng Chrome hoặc Safari. Không mở được camera thì đưa Mã điểm danh của bạn cho Ban tổ chức quét.' : e.message + ' Không mở được camera thì đưa Mã điểm danh của bạn cho Ban tổ chức quét.'; }   // giữ câu báo chưa cấp quyền của quet.js; chỉ thay câu nhắc Chụp ảnh mã (trang này không có nút đó)
+  } }, 'Bật máy quét');
+  const dan = h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:20px' }, 'Chỉ dùng khi Ban tổ chức đang chiếu mã. Không thấy mã thì đưa Mã điểm danh của bạn cho Ban tổ chức quét.');
+  const khungQuet = () => [h('div', { class: 'khung-quet' }, video, h('div', { class: 'ngam' }), baoCam), ketQua,
+    h('div', { class: 'hang-nut', style: 'margin-bottom:8px' }, nutCam)];
+  const tin = (chu) => h('div', { class: 'bang-tin', style: 'margin-bottom:12px' }, chu);
+  const tieuBuoi = h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:12px' }, b.ten);
+
+  // Xét trạng thái trước khi mở camera (đặc tả A2 bước 3).
+  if (!b.toi_vao && nay > mocVao)
+    return dat(vung, lui, tieuBuoi, tin('Đã quá giờ tự điểm danh vào. Gặp Ban tổ chức để được quét Mã điểm danh của bạn.'), dan);
+  if (b.toi_vao && !coRa)
+    return dat(vung, lui, tieuBuoi, tin('Bạn đã điểm danh lúc ' + gio(b.toi_vao) + '.'), dan);
+  if (mocRa && nay < mocRa) {
+    const cho = h('div');
+    const ve = h('button', { class: 'nut phu', type: 'button', onclick: () => { dat(cho, ...khungQuet()); nutCam.click(); } }, 'Tôi về sớm, điểm danh ra bây giờ');
+    dat(cho, ve);
+    return dat(vung, lui, tieuBuoi, tin('Bạn đã vào lúc ' + gio(b.toi_vao) + '. Điểm danh ra từ ' + gio(mocRa) + '.'), cho, dan);
+  }
+  const daRa = mocRa && b.toi_ra && new Date(b.toi_ra).getTime() >= mocRa;
+  dat(vung, lui, tieuBuoi, daRa ? tin('Bạn đã vào ' + gio(b.toi_vao) + ', ra ' + gio(b.toi_ra) + '.') : null, ...khungQuet(), dan);
+}
+
 /* ---------- Kết quả và giấy chứng nhận ---------- */
 /** Màn lọc theo một khóa: thêm lối về trang khóa và mặc màu của khóa đó. Không lọc thì giữ nguyên như cũ. */
 function trongKhoa(vung, loc, ...con) {
@@ -306,6 +377,9 @@ export async function manHVHomNay(vung, veTruoc = true) {
   const mocRa = (b) => b.toi_vao && b.ra_sau_phut !== null && b.ra_sau_phut !== undefined ? new Date(b.toi_vao).getTime() + b.ra_sau_phut * 60e3 : null;
   // Đã vào, buổi có điểm danh ra, nhưng chưa ra đủ giờ.
   const choRa = (b) => { const m = mocRa(b); return !!m && (!b.toi_ra || new Date(b.toi_ra).getTime() < m); };
+  // Lối vào trang quét mã chiếu (Gói 5, D4.3): chưa vào thì tới giờ bắt đầu + 30 phút; đã vào thì khi tới giờ ra mà chưa ra đủ.
+  const duocQuetChieu = (b) => b.phan !== 'luong_gia' && !b.dong && khungGio(b).dang
+    && (!b.toi_vao ? nay <= khungGio(b).bd + 30 * 60e3 : (mocRa(b) && nay >= mocRa(b) && choRa(b)));
   // Buổi của mình đang trong khung giờ, để ô 2 thành Gửi câu hỏi. Buổi lượng giá giữ Gửi thắc mắc, không mời hỏi giữa giờ thi (anh chốt 12/12).
   const buoiDang = buoiGan.find(b => b.phan !== 'luong_gia' && !b.dong && khungGio(b).dang) || null;
   // Việc cần làm bây giờ: điểm danh vào, điểm danh ra, ghép tập huấn viên, gửi phiếu.
@@ -313,6 +387,8 @@ export async function manHVHomNay(vung, veTruoc = true) {
     ...buoiGan.filter(b => !b.toi_vao && !b.dong && khungGio(b).dang).map(b => dong({ tieu: 'Điểm danh vào', phu: b.ten, truoc: icon('qr'), onclick: moMaCuaToi })),
     ...buoiGan.filter(b => { const m = mocRa(b); return m && !b.dong && nay >= m && (!b.toi_ra || new Date(b.toi_ra).getTime() < m); })
       .map(b => dong({ tieu: 'Điểm danh ra', phu: b.ten, truoc: icon('qr'), onclick: moMaCuaToi })),
+    ...buoiGan.filter(duocQuetChieu)
+      .map(b => dong({ tieu: 'Quét mã trên màn hình chiếu', phu: b.ten + ' · chỉ dùng khi Ban tổ chức chiếu mã', truoc: icon('quet'), href: '#hom-nay/quet-chieu/' + b.id })),
     ...buoiGan.filter(b => b.phan === 'thuc_hanh' && b.toi_vao && !b.thv && !b.dong).map(b => dong({ tieu: 'Quét mã tập huấn viên', phu: b.ten, truoc: icon('qr'), href: '#hom-nay/quet-thv/' + b.id })),
     ...phieu.map(p => dong({ tieu: p.ten,
       phu: [hanPhieu(p) ? 'Gửi trước ' + ngayGio(hanPhieu(p)) : null, p.cong_nhan ? 'để buổi được công nhận' : null].filter(Boolean).join(' · ') || null,
@@ -339,6 +415,8 @@ export async function manHVHomNay(vung, veTruoc = true) {
     }
     const nut = thucHanh && !b.dong
       ? h('a', { class: 'nut' + (b.thv ? ' phu' : ''), href: '#hom-nay/quet-thv/' + b.id, style: 'text-decoration:none;text-align:center' }, b.thv ? 'Đổi' : 'Quét mã tập huấn viên') : null;
+    const nutChieu = duocQuetChieu(b)
+      ? h('a', { class: 'nut phu', href: '#hom-nay/quet-chieu/' + b.id, style: 'text-decoration:none;text-align:center' }, 'Quét mã màn hình chiếu') : null;
     return h('div', { class: 'the-buoi' },
       h('div', { class: 'nhan' }, nay < bd ? 'Buổi sắp bắt đầu' : nay <= kt ? 'Buổi đang diễn ra' : 'Buổi vừa xong'),
       h('h2', null, b.ten),
@@ -346,7 +424,7 @@ export async function manHVHomNay(vung, veTruoc = true) {
       h('div', { class: 'chi-tiet', style: 'margin-top:4px;font-weight:600;color:var(--chu)' }, viec),
       thucHanh && b.thv ? h('div', { class: 'chi-tiet', style: 'margin-top:4px' }, 'Tập huấn viên: ', [tenDep(b.thv.ho_ten), b.thv.nha].filter(Boolean).join(' · ')) : null,
       chuPhieu ? h('div', { class: 'chi-tiet', style: 'margin-top:6px' }, chuPhieu) : null,
-      nut ? h('div', { class: 'hang-nut' }, nut) : null,
+      nut || nutChieu ? h('div', { class: 'hang-nut' }, nut, nutChieu) : null,
       thucHanh && b.thv && b.thv.nhan_xet ? h('div', { class: 'hv-nhan-xet' },
         h('div', { class: 'tieu' }, 'Nhận xét của tập huấn viên'), h('p', null, b.thv.nhan_xet),
         b.thv.nhan_xet_luc ? h('div', { class: 'chu-nho' }, ngayGio(b.thv.nhan_xet_luc)) : null) : null);

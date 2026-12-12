@@ -345,6 +345,7 @@ export const api = {
   dsChuongTrinhThv: () => rpc('ds_chuong_trinh_thv'),
   dkTapHuanVien: (dot, bat) => rpc('dk_tap_huan_vien', { p_dot: dot, p_bat: !!bat }),
   quetTapHuanVien: (buoi, chuoiQR) => rpc('quet_tap_huan_vien', { p_buoi: buoi, p_khoa: chuoiQR }),
+  tuDiemDanh: (buoi, chuoiQR) => rpc('tu_diem_danh', { p_buoi: buoi, p_ma: chuoiQR }),
   ghepTayThv: (buoi, hv, thv) => rpc('ghep_tay_thv', { p_buoi: buoi, p_hv: hv, p_thv: thv || null }),
   hvCuaToiThv: (dot) => rpc('hv_cua_toi_thv', { p_dot: dot }),
   luuNhanXetHv: (buoi, hv, chu) => rpc('luu_nhan_xet_hv', { p_buoi: buoi, p_hv: hv, p_nhan_xet: chu }),

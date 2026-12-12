@@ -9,6 +9,7 @@ import { nhanDon } from './v-lich.js';
 import { BAC, LOAI_HD, BANG_MINH_HOA } from './v-hoso.js';
 import { batMayQuet, docAnh, moAmThanh, kieu, noi, batGiong, datGiong, hangCho } from './quet.js';
 import { docMa, conHan } from './ma-dong.js';
+import { moChieuMa } from './chieu-ma.js';
 import { manDsBai, manSoanBai, manThongKeBai } from './v-qltest.js';
 
 export const thanhNho = (tieu, href = '#quan-ly', nhan = 'Công cụ', phai = null) =>
@@ -555,6 +556,7 @@ export async function manMotBuoi(vung, id, tc) {
       // Cấp đã có ở bảng đếm và nhãn nhóm nên dòng chỉ ghi Gen, nhà.
       tieu: r.ho_ten, phu: [tc ? (moTaTV(r) || r.ma) : moTaTV({ gen: r.gen, nha: r.nha }),
         r.luc && r.cach !== 'bo_sung' ? (coGioRa ? 'vào ' : '') + gio(r.luc) : null,
+        r.cach === 'tu_quet' ? 'tự quét' : null,
         coGioRa && r.ra_luc ? 'ra ' + gio(r.ra_luc) : null,
         r.cach === 'bo_sung' ? 'Ghi bổ sung sau buổi' : null,
         r.ly_do && r.trang_thai === 'phep' ? r.ly_do : null].filter(Boolean).join(' · '),
@@ -633,6 +635,7 @@ export async function manMotBuoi(vung, id, tc) {
   };
   async function nhanMa(chu, cach = 'qr') {
     if (Date.now() < nghiDen) return;
+    if (/^NKTV2\./i.test(String(chu).trim())) return hienKQ('loi', 'Mã chiếu cho học viên', 'Đây là mã trên màn hình chiếu, không phải mã của một người.', 'Không hợp lệ');
     const m = docMa(chu);
     if (!m) return hienKQ('loi', 'Không phải mã của CLB', 'Đưa mã điểm danh trên app vào khung.', 'Không hợp lệ');
     const nay = Date.now(), gioChuan = nay + (S.lech || 0);
@@ -732,6 +735,7 @@ export async function manMotBuoi(vung, id, tc) {
       : thanhNho(b.ten, S.toi.xem_duoc_ten ? '#quan-ly/buoi' : '#hom-nay', S.toi.xem_duoc_ten ? 'Buổi' : 'Hôm nay', pt ? h('button', { class: 'nut-lui', type: 'button', onclick: () => suaBuoi(b, lai) }, 'Sửa') : null),
     h('p', { class: 'tieu-de-phu', style: 'margin-top:4px;text-align:center' }, ngayGio(b.bat_dau), ` · Trễ sau ${b.tre_sau_phut} phút`,
       coGioRa ? ` · Quét lại sau ${b.ra_sau_phut} phút là giờ ra` : '', b.dong ? ' · Đã đóng' : ''),
+    tc && coThe && !b.dong && b.phan !== 'luong_gia' ? h('button', { class: 'nut day', type: 'button', style: 'margin-bottom:12px', onclick: () => moChieuMa(b, { khiDong: taiLai }) }, bieuTuong('qr'), 'Chiếu mã cho học viên tự quét') : null,
     vungSo,
     !tc && S.toi.la_quan_tri ? nhom(null,
       dong({ truoc: icon('xuc_xac'), tieu: 'Gọi ngẫu nhiên', phu: 'Một Junior, một Senior hoặc một nhà đang có mặt', href: '#quan-ly/goi/' + id }),
