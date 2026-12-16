@@ -16,7 +16,9 @@ const cv = document.createElement('canvas');
 function docKhung(nguon, w, h, toiDa) {
   if (!window.jsQR || !w || !h) return '';
   const k = Math.min(1, toiDa / Math.max(w, h));
-  cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+  const rong = Math.round(w * k), cao = Math.round(h * k);
+  if (cv.width !== rong) cv.width = rong;
+  if (cv.height !== cao) cv.height = cao;
   const c = cv.getContext('2d', { willReadFrequently: true });
   c.drawImage(nguon, 0, 0, cv.width, cv.height);
   const d = c.getImageData(0, 0, cv.width, cv.height);
@@ -29,13 +31,18 @@ export async function docAnh(tep) {
   return new Promise((rs) => {
     const img = new Image();
     img.onload = () => { const c = docKhung(img, img.naturalWidth, img.naturalHeight, 1400); URL.revokeObjectURL(img.src); rs(c); };
-    img.onerror = () => rs('');
+    img.onerror = () => { URL.revokeObjectURL(img.src); rs(''); };
     img.src = URL.createObjectURL(tep);
   });
 }
 
 /** Bật camera và gọi khiCoMa(chuoi) mỗi khi đọc được mã. Trả về hàm tắt. */
-export async function batMayQuet(video, khiCoMa) {
+const dangMo = new WeakMap();
+export function batMayQuet(video, khiCoMa) {
+  if (!dangMo.has(video)) dangMo.set(video, moCamera(video, khiCoMa).finally(() => dangMo.delete(video)));
+  return dangMo.get(video);
+}
+async function moCamera(video, khiCoMa) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error('Trình duyệt này không mở được camera. Mở trang bằng Chrome hoặc Safari (không mở trong Zalo, Messenger). Vẫn có thể dùng “Chụp ảnh mã” hoặc điểm danh tay.');
   }
@@ -45,31 +52,49 @@ export async function batMayQuet(video, khiCoMa) {
   } catch (e) {
     throw new Error(e && e.name === 'NotAllowedError' ? 'Chưa được cấp quyền camera. Cho phép camera trong cài đặt trang của trình duyệt rồi bấm lại.' : 'Không mở được camera' + (e && e.message ? ': ' + e.message : '') + '.');
   }
+  const tatMay = () => {
+    tat = true; clearTimeout(hen);
+    document.removeEventListener('visibilitychange', tiepTuc);
+    stream.getTracks().forEach(t => t.stop());
+    if (khoa) { try { khoa.release(); } catch (_) {} }
+    if (video.srcObject === stream) video.srcObject = null;
+  };
+  let dangDoc = false;
+  const tiepTuc = () => {
+    clearTimeout(hen);
+    if (!document.hidden && !tat && !dangDoc) hen = setTimeout(vong, 120);
+  };
+  if (!video.isConnected) { tatMay(); return tatMay; }
+  khiRoi(tatMay);
   video.srcObject = stream; video.setAttribute('playsinline', ''); video.muted = true;
   try { await video.play(); } catch (_) {}
   if ('BarcodeDetector' in window) {
     try { const f = await window.BarcodeDetector.getSupportedFormats(); if (f.includes('qr_code')) detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (_) {}
   }
-  if (!detector) await napJsQR();
+  if (!detector) try { await napJsQR(); } catch (e) { tatMay(); throw e; }
+  if (tat || !video.isConnected) { tatMay(); return tatMay; }
   try { if (navigator.wakeLock) khoa = await navigator.wakeLock.request('screen'); } catch (_) {}
+  if (tat || !video.isConnected) { tatMay(); return tatMay; }
   const vong = async () => {
-    if (tat) return;
-    if (video.readyState >= 2 && video.videoWidth) {
-      let chu = '';
-      if (detector) { try { const r = await detector.detect(video); if (r.length) chu = r[0].rawValue; } catch (_) { detector = null; await napJsQR(); } }
-      else chu = docKhung(video, video.videoWidth, video.videoHeight, 800);
-      if (chu) khiCoMa(chu);
+    if (tat || !video.isConnected) { tatMay(); return; }
+    if (document.hidden) return;
+    dangDoc = true;
+    try {
+      if (video.readyState >= 2 && video.videoWidth) {
+        let chu = '';
+        if (detector) {
+          try { const r = await detector.detect(video); if (r.length) chu = r[0].rawValue; }
+          catch (_) { detector = null; await napJsQR(); }
+        } else chu = docKhung(video, video.videoWidth, video.videoHeight, 800);
+        if (chu && !tat && video.isConnected && !document.hidden) khiCoMa(chu);
+      }
+    } finally {
+      dangDoc = false;
+      tiepTuc();
     }
-    if (!tat) hen = setTimeout(vong, 120);
   };
+  document.addEventListener('visibilitychange', tiepTuc);
   hen = setTimeout(vong, 150);
-  const tatMay = () => {
-    tat = true; clearTimeout(hen);
-    stream.getTracks().forEach(t => t.stop());
-    if (khoa) { try { khoa.release(); } catch (_) {} }
-    video.srcObject = null;
-  };
-  khiRoi(tatMay);
   return tatMay;
 }
 
@@ -118,16 +143,52 @@ export function noi(chu) {
 }
 
 const KHOA_CHO = 'nktv-hang-cho-v1';
+const dangDay = new Map();
+const docCho = () => {
+  const ds = JSON.parse(localStorage.getItem(KHOA_CHO) || '[]');
+  if (!Array.isArray(ds)) throw new Error('Hàng chờ chưa đọc được.');
+  return ds;
+};
+const cungLuot = (x, y) => x.chu === y.chu && x.buoi === y.buoi && x.luc === y.luc &&
+  x.cach === y.cach && x.khoa === y.khoa && x.doiSoat === y.doiSoat;
+export const loiTam = e => !e.status || e.status >= 500 || [401, 408, 429].includes(e.status);
 export const hangCho = {
-  doc() { try { return JSON.parse(localStorage.getItem(KHOA_CHO)) || []; } catch (_) { return []; } },
-  ghi(ds) { try { localStorage.setItem(KHOA_CHO, JSON.stringify(ds)); } catch (_) {} },
-  them(l) { const d = this.doc(); d.push(l); this.ghi(d); },
-  async day(db) {
-    let d = this.doc(), xong = 0;
-    while (d.length) {
-      try { await db.ghiDiemDanh(d[0]); } catch (e) { if (/mạng|máy chủ đang/i.test(e.message)) break; }
-      d.shift(); this.ghi(d); xong++;
-    }
-    return xong;
+  doc() { try { return docCho(); } catch (_) { return []; } },
+  ghi(ds) { try { localStorage.setItem(KHOA_CHO, JSON.stringify(ds)); return true; } catch (_) { return false; } },
+  them(l) {
+    try { const d = docCho(); d.push(l); return this.ghi(d); }
+    catch (_) { return false; }
+  },
+  // Đọc lại sau khi chờ mạng hoặc xác nhận để không ghi đè lượt vừa thêm.
+  capNhat(luot, canKiem) {
+    const ds = this.doc(), i = ds.findIndex(x => cungLuot(x, luot));
+    if (i < 0) return false;
+    if (canKiem) { ds[i].doiSoat = 'tu_choi'; delete ds[i].khoa; }
+    else ds.splice(i, 1);
+    return this.ghi(ds);
+  },
+  day(db, chu, buoi, duocGui) {
+    if (!chu || !buoi || !duocGui?.()) return Promise.resolve(0);
+    const khoaDay = chu + ':' + buoi;
+    if (dangDay.has(khoaDay)) return dangDay.get(khoaDay);
+    // Chỉ phát lại lượt thuộc chính người quét, tại buổi đang mở không có giờ ra.
+    // Bản cũ thiếu người quét hoặc thiếu loại buổi chỉ được đối soát thủ công.
+    const day = async () => {
+      let xong = 0;
+      while (duocGui()) {
+        const luot = this.doc().find(x => x.chu === chu && x.buoi === buoi &&
+          x.coGioRa === false && !x.doiSoat && x.khoa);
+        if (!luot) break;
+        let ok = false;
+        try { ok = (await db.ghiDiemDanh(luot))?.ok === true; }
+        catch (e) { if (loiTam(e)) break; }
+        if (!this.capNhat(luot, !ok)) break;
+        if (ok) xong++;
+      }
+      return xong;
+    };
+    const cho = day().finally(() => dangDay.delete(khoaDay));
+    dangDay.set(khoaDay, cho);
+    return cho;
   }
 };

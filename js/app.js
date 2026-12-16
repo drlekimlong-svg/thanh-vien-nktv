@@ -368,11 +368,17 @@ async function vaoApp() {
   }
   // Lệch giờ giữa máy này và máy chủ, để mã động và giờ quét không sai khi đồng hồ điện thoại chạy lệch.
   if (S.toi.bay_gio) S.lech = new Date(S.toi.bay_gio).getTime() - Date.now();
-  const [cd, kh] = await Promise.all([S.db.caiDat().catch(() => ({})), S.db.khoiThanhVien().catch(() => [])]);
-  S.caiDat = cd; datKhoiTV(kh);
-  if (S.toi.la_phu_trach) S.soCho = await S.db.demCho('don').catch(() => 0);
+  const [cd, kh, so, { can, dy, loi }] = await Promise.all([
+    S.db.caiDat(laHocVien()).catch(() => ({})),
+    laHocVien() ? [] : S.db.khoiThanhVien().catch(() => []),
+    S.toi.la_phu_trach ? S.db.demCho('don').catch(() => 0) : 0, canHoi()
+  ]);
+  S.caiDat = cd; datKhoiTV(kh); S.soCho = so;
   // Chưa đồng ý phiên bản thông báo hiện hành (kể cả người kích hoạt trước khi có thông báo): hỏi trước khi vào app.
-  const { can, dy } = await canHoi();
+  if (loi) return dat(goc, h('div', { class: 'man-ngoai' },
+    h('p', { class: 'rong-chu', role: 'alert' }, 'Chưa kiểm tra được lựa chọn về dữ liệu cá nhân của bạn. Kiểm tra kết nối rồi thử lại.'),
+    h('button', { class: 'nut day', type: 'button', onclick: () => location.reload() }, 'Thử lại'),
+    h('button', { class: 'nut-chu day-chu', type: 'button', onclick: async () => { await S.db.dangXuat(); manDangNhap(); } }, 'Đăng xuất')));
   if (can) return manHoiLai(dy);
   dungKhung();
 }

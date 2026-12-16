@@ -3,8 +3,9 @@ const C = window.NKTV_CONFIG;
 const KHOA = 'nktv-phien-v1';
 
 let phien = null;
+const dangDoc = new Map();
 try { phien = JSON.parse(localStorage.getItem(KHOA)); } catch (_) {}
-const luuPhien = (p) => { phien = p; try { p ? localStorage.setItem(KHOA, JSON.stringify(p)) : localStorage.removeItem(KHOA); } catch (_) {} };
+const luuPhien = (p) => { dangDoc.clear(); phien = p; try { p ? localStorage.setItem(KHOA, JSON.stringify(p)) : localStorage.removeItem(KHOA); } catch (_) {} };
 
 const THONG_DICH = [
   [/Invalid login credentials/i, 'Mã thành viên hoặc mật khẩu không đúng.'],
@@ -59,14 +60,35 @@ async function dauDe(them) {
   const v = await matVe();
   return Object.assign({ apikey: C.supabaseKey, 'Content-Type': 'application/json' }, v ? { Authorization: 'Bearer ' + v } : null, them);
 }
-const rest = async (duong, tt = {}) => goiFetch(`${C.supabaseUrl}/rest/v1/${duong}`, Object.assign({}, tt, { headers: await dauDe(tt.headers) }));
+// Chỉ gộp lượt đọc trùng đang chạy cùng phiên. Một số RPC còn chấm bài quá hạn,
+// nên chỉ gộp GET và các hàm STABLE đã rà soát. Xóa ngay khi nhận phản hồi.
+const docOnDinh = new Set(['ds_phieu_dot', 'hv_trang_chu', 'ds_buoi_dot', 'bai_giay_cua_toi', 'ds_dot', 'bao_cao_chuyen_can', 'chuyen_can'].map(t => 'rpc/' + t));
+async function rest(duong, tt = {}) {
+  const headers = await dauDe(tt.headers);
+  const lay = () => goiFetch(`${C.supabaseUrl}/rest/v1/${duong}`, { ...tt, headers });
+  if (tt.method && !docOnDinh.has(duong)) {
+    dangDoc.clear();
+    try { return await lay(); } finally { dangDoc.clear(); }
+  }
+  if (tt.headers || headers.Authorization !== (phien ? 'Bearer ' + phien.access_token : undefined)) return lay();
+  const k = duong + '\n' + (tt.body || '');
+  const cu = dangDoc.get(k);
+  // Không để người gọi sửa chung một mảng.
+  if (cu) { cu.chung = true; return JSON.parse(JSON.stringify(await cu.promise)); }
+  const muc = { promise: lay(), chung: false };
+  dangDoc.set(k, muc);
+  try {
+    const ketQua = await muc.promise;
+    return muc.chung ? JSON.parse(JSON.stringify(ketQua)) : ketQua;
+  } finally { if (dangDoc.get(k) === muc) dangDoc.delete(k); }
+}
 // Các danh sách có thể dài qua nhiều kỳ. Luôn phân trang theo thứ tự có khóa duy nhất.
-async function docHet(duong) {
+async function docHet(duong, khoa = 'id') {
   const ds = new Map();
   let offset = 0;
   for (;;) {
     const trang = await rest(duong + '&limit=500&offset=' + offset);
-    for (const x of trang) ds.set(x.id, x);
+    for (const x of trang) ds.set(x[khoa], x);
     if (trang.length < 500) return [...ds.values()];
     offset += trang.length;
   }
@@ -123,19 +145,35 @@ export const api = {
   }),
 
   toi: async () => { const t = await rpc('toi_la_ai'); if (t && t.dot) t.dot.forEach(d => { d.nhan_dien = anhDay(d.nhan_dien); }); return t; },
-  caiDat: async () => { const r = await rest('cai_dat?select=khoa,gia_tri'); const o = {}; r.forEach(x => { o[x.khoa] = x.gia_tri; }); return o; },
+  caiDat: async (hocVien = false) => {
+    const khoa = hocVien ? 'eq.giang_sinh' : 'in.(giang_sinh,danh_muc_da_duyet,thu,tuyen_quan,tq_xem_ket_qua,chi_nhan_ma_dong)';
+    const r = await rest('cai_dat?select=khoa,gia_tri&khoa=' + khoa);
+    return Object.fromEntries(r.map(x => [x.khoa, x.gia_tri]));
+  },
   datCaiDat: (khoa, gia_tri) => rest('cai_dat', { method: 'POST', body: JSON.stringify({ khoa, gia_tri }), headers: { Prefer: 'resolution=merge-duplicates' } }),
   phongSanSinhHoat: () => rpc('phong_san_sinh_hoat'),
 
   // loai=eq.thanh_vien để các màn quản lý CLB không lẫn học viên các đợt tập huấn (migration 0013).
-  khoiThanhVien: () => rest('thanh_vien?select=ma,nam_y1,khoi_rieng&loai=eq.thanh_vien&or=(nam_y1.not.is.null,khoi_rieng.not.is.null)'),
-  dsThanhVien: () => rest('thanh_vien?select=id,ma,ho_ten,gen,nha,cap,chuc_vu,hoat_dong,ghi_chu,khoa_qr,vai_tro,tham_gia_tu,vao_nha_tu&loai=eq.thanh_vien&order=ma'),
+  khoiThanhVien: () => docHet('thanh_vien?select=ma,nam_y1,khoi_rieng&loai=eq.thanh_vien&or=(nam_y1.not.is.null,khoi_rieng.not.is.null)&order=ma', 'ma'),
+  dsThanhVien: ({ chiTiet = false, inThe = false } = {}) => docHet('thanh_vien?select=id,ma,ho_ten,gen,nha,cap,chuc_vu,hoat_dong,vai_tro' +
+    (chiTiet ? ',ghi_chu,tham_gia_tu,vao_nha_tu' : '') + (inThe ? ',khoa_qr' : '') + '&loai=eq.thanh_vien&order=ma,id'),
+  tvHoSo: async id => (await rest('thanh_vien?select=id,ma,ho_ten,gen,nha,cap,chuc_vu,hoat_dong&loai=eq.thanh_vien&id=eq.' + encodeURIComponent(id) + '&limit=1'))[0],
+  tvDiemDanh: () => docHet('thanh_vien?select=id,ma,ho_ten,gen,nha,cap,hoat_dong,khoa_qr&loai=eq.thanh_vien&order=ma,id'),
   themThanhVien: async (o) => (await them('thanh_vien', o))[0],
   suaThanhVien: (id, o) => sua('thanh_vien', id, o),
   tinhTrangKichHoat: () => rpc('tinh_trang_kich_hoat'),
   capMaKichHoat: (ids) => rpc('cap_ma_kich_hoat', { p_ids: ids }),
 
   // dot_id=is.null để lịch và điểm danh của CLB không lẫn buổi của các đợt tập huấn (migration 0014).
+  motBuoi: async id => (await rest('buoi?select=*&dot_id=is.null&id=eq.' + encodeURIComponent(id) + '&limit=1'))[0],
+  // Dùng quan hệ trái để giữ cả buổi chưa có đơn. Chỉ tải trạng thái của chính mình.
+  async buoiVaDon(tu, den, tv) {
+    const ds = await docHet('buoi?select=id,ten,bat_dau,ket_thuc,dong,dia_diem,nhom_truc,chu_tri,noi_dung,xin_nghi(buoi_id,trang_thai)' +
+      '&dot_id=is.null&xin_nghi.thanh_vien_id=eq.' + encodeURIComponent(tv) +
+      (tu ? '&bat_dau=gte.' + encodeURIComponent(tu) : '') + (den ? '&bat_dau=lte.' + encodeURIComponent(den) : '') +
+      '&order=bat_dau,id');
+    return [ds.map(({ xin_nghi, ...b }) => b), ds.flatMap(b => b.xin_nghi || [])];
+  },
   dsBuoi: (tu, den) => rest(`buoi?select=*&dot_id=is.null${tu ? `&bat_dau=gte.${encodeURIComponent(tu)}` : ''}${den ? `&bat_dau=lte.${encodeURIComponent(den)}` : ''}&order=bat_dau`),
   themBuoi: async (o) => (await them('buoi', o))[0],
   suaBuoi: (id, o) => sua('buoi', id, o),
@@ -158,7 +196,9 @@ export const api = {
     '&ngay=gte.' + tu + '&ngay=lte.' + den + '&order=ngay.desc,id'),
   diemNhom: (tu, den) => rpc('diem_nhom', { p_tu: tu, p_den: den }),
 
-  donCuaToi: (tv) => docHet(`xin_nghi?select=*,buoi(ten,bat_dau)&thanh_vien_id=eq.${tv}&order=gui_luc.desc,id`),
+  donCuaToi: (tv, buoiId = null, gon = false) => docHet('xin_nghi?select=' +
+    (gon ? 'id,buoi_id,trang_thai' : 'id,thanh_vien_id,buoi_id,trang_thai,ly_do,gui_luc,phan_hoi,buoi(ten,bat_dau)') +
+    '&thanh_vien_id=eq.' + encodeURIComponent(tv) + (buoiId ? '&buoi_id=eq.' + encodeURIComponent(buoiId) : '') + '&order=gui_luc.desc,id'),
   guiXinNghi: (buoi, lyDo) => rpc('gui_xin_nghi', { p_buoi: buoi, p_ly_do: lyDo }),
   huyXinNghi: (id) => rpc('huy_xin_nghi', { p_id: id }),
   async dsDon() {
@@ -174,6 +214,12 @@ export const api = {
   ghiVangPhep: (buoi, tv, lyDo) => rpc('ghi_vang_phep', { p_buoi: buoi, p_tv: tv, p_ly_do: lyDo }),
 
   dsThongBao: () => rest('thong_bao?select=*&dot_id=is.null&order=ghim.desc,dang_luc.desc&limit=60'),
+  async thongBaoVaDoc(tv, dotId = null) {
+    const ds = await rest('thong_bao?select=id,tieu_de,noi_dung,ghim,dang_luc,thong_bao_da_doc(thong_bao_id)' +
+      '&dot_id=' + (dotId ? 'eq.' + encodeURIComponent(dotId) : 'is.null') +
+      '&thong_bao_da_doc.thanh_vien_id=eq.' + encodeURIComponent(tv) + '&order=ghim.desc,dang_luc.desc&limit=60');
+    return [ds.map(({ thong_bao_da_doc, ...tb }) => tb), ds.filter(x => x.thong_bao_da_doc?.length).map(x => x.id)];
+  },
   daDoc: async (tv) => (await rest(`thong_bao_da_doc?select=thong_bao_id&thanh_vien_id=eq.${tv}`)).map(x => x.thong_bao_id),
   danhDauDoc: (id, tv) => rest('thong_bao_da_doc', { method: 'POST', body: JSON.stringify({ thong_bao_id: id, thanh_vien_id: tv }), headers: { Prefer: 'resolution=ignore-duplicates' } }),
   themThongBao: (o) => them('thong_bao', o),

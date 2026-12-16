@@ -7,8 +7,6 @@ import { veNoiDung } from './noi-dung-tb.js';
 import { conBuoi, suKienBuoi, nhanDon, suKienBuoiCT, gioCT, daDiemDanhCT, duocDiemDanhCT } from './v-lich.js';
 import { moBai } from './v-test.js';
 import { taoMa, BUOC } from './ma-dong.js';
-import { khoiKhaoSat } from './v-khaosat.js';
-import { khoiViecCuaToi } from './v-viec.js';
 import { giaiDoan, ngayLe, boCauLe, chuDen, chuTet, dongDemNguoc, dayDen, lopTuyet, maiRoi, canhMai, anhLinhVatLe } from './mua-le.js';
 
 const C = window.NKTV_CONFIG;
@@ -30,7 +28,7 @@ export async function moMaCuaToi() {
       h('p', { class: 'giua-chu', style: 'font-weight:600;font-size:1.125rem;margin-top:8px' }, S.toi.ho_ten),
       h('p', { class: 'chu-nho giua-chu', style: 'margin:2px 0 10px' }, [S.toi.ma, moTaTV(S.toi)].filter(Boolean).join(' · ')),
       h('p', { class: 'chu-nho giua-chu' }, 'Mã tự đổi sau mỗi 20 giây. Ảnh chụp màn hình không dùng để điểm danh được.')),
-    khiDong: () => { daDong = true; clearInterval(hen); }
+    khiDong: () => { daDong = true; dung(); }
   });
   let khoa = null;
   try {
@@ -44,21 +42,38 @@ export async function moMaCuaToi() {
     try { const c = JSON.parse(localStorage.getItem(KHOA_MA_DONG)); if (c && c.ma === S.toi.ma) khoa = c; } catch (_) {}
     if (!khoa) { dat(hop, h('div', { class: 'rong-chu', style: 'color:#333' }, 'Chưa tạo được mã: ' + e.message)); return; }
   }
-  let wCu = -1, dangVe = false;
+  let wCu = -1, giayCu = -1, dangVe = false;
   const ve = async () => {
-    const nay = Date.now() + (S.lech || 0), w = Math.floor(nay / 1000 / BUOC);
-    dongHo.textContent = F_GIAY.format(new Date(nay));
+    const nay = Date.now() + (S.lech || 0), giay = Math.floor(nay / 1000), w = Math.floor(giay / BUOC);
+    if (giay !== giayCu) { dongHo.textContent = F_GIAY.format(nay); giayCu = giay; }
     vach.style.transform = `scaleX(${(BUOC - (nay / 1000) % BUOC) / BUOC})`;
     if (w === wCu || dangVe) return;
     dangVe = true;
-    try { const m = await taoMa(khoa.ma, khoa.bi_mat, nay); dat(hop, qrSvg(m.chu)); wCu = w; }
-    catch (_) { dat(hop, h('div', { class: 'rong-chu', style: 'color:#333' }, 'Trình duyệt này không tạo được mã. Mở app bằng Chrome hoặc Safari.')); clearInterval(hen); }
-    dangVe = false;
+    try {
+      const m = await taoMa(khoa.ma, khoa.bi_mat, nay);
+      if (daDong || document.hidden || w !== Math.floor((Date.now() + (S.lech || 0)) / 1000 / BUOC)) return;
+      dat(hop, qrSvg(m.chu)); wCu = w;
+    } catch (_) {
+      dung();
+      if (!daDong) dat(hop, h('div', { class: 'rong-chu', style: 'color:#333' }, 'Trình duyệt này không tạo được mã. Mở app bằng Chrome hoặc Safari.'));
+    } finally { dangVe = false; }
   };
-  ve(); hen = setInterval(ve, 250);
+  function dung() {
+    clearInterval(hen);
+    document.removeEventListener('visibilitychange', hienThi);
+  }
+  // Trở về từ nền thì ký theo giờ hiện tại, không cần xin lại khóa.
+  function hienThi() {
+    clearInterval(hen);
+    if (daDong || document.hidden) return;
+    hen = setInterval(ve, 250);
+    ve();
+  }
+  document.addEventListener('visibilitychange', hienThi);
+  hienThi();
 }
 
-export async function moThongBao(tb, sauKhi) {
+export async function moThongBao(tb, sauKhi, daDoc = false) {
   moSheet({
     tieuDe: 'Thông báo',
     noiDung: h('div', null,
@@ -66,7 +81,7 @@ export async function moThongBao(tb, sauKhi) {
       h('p', { class: 'chu-nho', style: 'margin-bottom:12px' }, ngayGio(tb.dang_luc)),
       veNoiDung(tb.noi_dung))
   });
-  S.db.danhDauDoc(tb.id, S.toi.id).then(sauKhi).catch(() => {});
+  if (!daDoc) await S.db.danhDauDoc(tb.id, S.toi.id).then(sauKhi).catch(() => {});
 }
 
 /* ---------- Lời khích lệ ở dải đầu màn hình Hôm nay ----------
@@ -132,7 +147,7 @@ function hopThongBao(ds, doc) {
       h('button', { class: 'nut phu', type: 'button', onclick: async e => {
         const nut = e.currentTarget;
         nut.disabled = true;
-        const tin = await thu(() => Promise.all([S.db.dsThongBao(), S.db.daDoc(S.toi.id)]));
+        const tin = await thu(() => S.db.thongBaoVaDoc(S.toi.id));
         nut.disabled = false;
         if (tin && gon.isConnected) {
           const moi = hopThongBao(...tin);
@@ -145,6 +160,7 @@ function hopThongBao(ds, doc) {
     return { gon, chuong };
   }
   const daDoc = new Set(doc);
+  const dangGhi = new Set();
   const chuong = h('button', { type: 'button', class: 'hn-chuong', onclick: moDanhSach }, bieuTuong('chuong_nho'));
   const dem = h('span', { class: 'hn-dem' });
   chuong.append(dem);
@@ -157,12 +173,17 @@ function hopThongBao(ds, doc) {
       tieu: x.tieu_de,
       phu: [moi ? 'Chưa đọc' : '', x.ghim ? 'Đã ghim' : '', ngay(x.dang_luc)].filter(Boolean).join(' · '),
       truoc: h('span', { class: 'hn-dau-tin' }),
-      onclick: () => moThongBao(x, () => {
-        if (!chuaDoc(x)) return;
-        daDoc.add(x.id);
-        ve();
-        if (capNhat) capNhat();
-      })
+      onclick: async () => {
+        if (!chuaDoc(x) || dangGhi.has(x.id)) return moThongBao(x, null, true);
+        dangGhi.add(x.id);
+        try {
+          await moThongBao(x, () => {
+            daDoc.add(x.id);
+            ve();
+            if (capNhat) capNhat();
+          });
+        } finally { dangGhi.delete(x.id); }
+      }
     });
     el.classList.toggle('hn-moi', moi);
     return el;
@@ -208,25 +229,43 @@ export async function manHomNay(vung) {
   const henMa = setTimeout(() => {
     if (vung.isConnected) vung.append(h('button', { class: 'nut day', type: 'button', onclick: moMaCuaToi }, bieuTuong('qr'), 'Mở mã điểm danh'));
   }, 1200);
-  const [buoi, tb, doc, bai, khaoSat, the24, donToi, viecToi, bienBan, san, buoiCT] = await Promise.all([
-    S.db.dsBuoi(new Date(Date.now() - 24 * 3600e3).toISOString()),
-    S.db.dsThongBao().catch(() => null), S.db.daDoc(S.toi.id).catch(() => null), S.db.baiCuaToi().catch(() => []), khoiKhaoSat(),
-    // Lịch 24 ô tới Giáng sinh và Lịch Tết 10 ô: chỉ nạp trong mùa Giáng sinh, Tết; lich-24-o.js tự quyết hiện hay không.
-    pha === 'giang-sinh' || pha === 'tet' ? import('./lich-24-o.js').then(m => m.theLich24O(ngayMua)).catch(() => null) : null,
-    S.db.donCuaToi(S.toi.id).catch(() => []),
-    // Việc của bạn và lời nhắc khai khối (migration 0026); lỗi máy chủ thì bỏ qua để Hôm nay vẫn mở được.
-    khoiViecCuaToi().catch(() => null),
-    // Nhắc nhà trực chốt biên bản (migration 0034); lỗi thì bỏ qua.
-    S.toi.loai === 'hoc_vien' || !S.toi.nha ? null : S.db.dsBienBan(new Date(Date.now() - 4 * 864e5).toISOString(), new Date().toISOString()).catch(() => null),
+  const batDau = Date.now();
+  const nhaTruc = S.toi.loai !== 'hoc_vien' && S.toi.nha;
+  const tu = new Date(batDau - (nhaTruc ? 4 : 1) * 864e5).toISOString();
+  // Nạp song song, không đợi lịch lễ, khảo sát và việc riêng mới cho mở mã điểm danh.
+  // Khi rời tab trong lúc nạp mô-đun thì không gọi thêm máy chủ.
+  const phu = [];
+  const doiKhoi = viec => {
+    const cho = document.createComment('Phần bổ sung');
+    const duLieu = viec.catch(() => null);
+    phu.push(async () => {
+      const khoi = await duLieu;
+      if (cho.isConnected) cho.replaceWith(dat(document.createDocumentFragment(), khoi));
+    });
+    return cho;
+  };
+  const khaoSat = doiKhoi(import('./v-khaosat.js').then(m => vung.isConnected && m.khoiKhaoSat()));
+  const viecToi = doiKhoi(import('./v-viec.js').then(m => vung.isConnected && m.khoiViecCuaToi()));
+  const the24 = pha === 'giang-sinh' || pha === 'tet'
+    ? doiKhoi(import('./lich-24-o.js').then(m => vung.isConnected && m.theLich24O(ngayMua))) : null;
+  const [[buoi, donToi], [tb, doc], bai, san, buoiCT] = await Promise.all([
+    S.db.buoiVaDon(tu, null, S.toi.id),
+    S.db.thongBaoVaDoc(S.toi.id).catch(() => [null, null]), S.db.baiCuaToi().catch(() => []),
     // Mã phòng App sinh hoạt, Đấu trường (migration 0035); lỗi hoặc chưa có phòng thì không hiện hai nút.
     S.db.phongSanSinhHoat().catch(() => null),
     // Buổi của chương trình (đợt tập huấn, workshop; migration 0039) trong 30 giờ tới; lỗi thì bỏ qua.
     S.toi.loai === 'hoc_vien' ? [] : S.db.buoiChuongTrinh(new Date(Date.now() - 24 * 3600e3).toISOString(), new Date(Date.now() + 30 * 3600e3).toISOString()).catch(() => [])
   ]).finally(() => clearTimeout(henMa));
   if (!vung.isConnected) return;
-  const canBB = (bienBan || []).filter(r => r.viet_duoc && r.trang_thai !== 'chot' && r.nhom_truc === S.toi.nha)[0];
   const nay = Date.now();
-  const toi = buoi.find(b => conBuoi(b, nay));
+  const toi = buoi.find(b => Date.parse(b.bat_dau) >= batDau - 864e5 && conBuoi(b, nay));
+  // Chỉ hỏi về biên bản nếu nhà mình đã trực trong 4 ngày qua, kể cả buổi đã đóng.
+  const choBienBan = nhaTruc && buoi.some(b => b.nhom_truc === nhaTruc && Date.parse(b.bat_dau) <= batDau)
+    ? doiKhoi(S.db.dsBienBan(tu, new Date(batDau).toISOString()).then(ds => {
+      const bb = ds?.find(r => r.viet_duoc && r.trang_thai !== 'chot' && r.nhom_truc === nhaTruc);
+      return bb ? nhom(null, dong({ tieu: `Nhà bạn trực buổi ${bb.ten} (${ngay(bb.bat_dau)}): chưa chốt biên bản`,
+        truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('phieu')), href: '#lich/bien-ban/' + bb.buoi_id })) : null;
+    })) : null;
   const dangHop = toi && Date.parse(toi.bat_dau) <= nay;
   // Test đầu giờ hiện từ 12 giờ trước buổi, kể cả khi chưa điểm danh, để thành viên biết có bài.
   const ganBuoi = (b) => b.buoi_bat_dau && Math.abs(new Date(b.buoi_bat_dau) - Date.now()) < 12 * 3600e3;
@@ -248,7 +287,10 @@ export async function manHomNay(vung) {
   // Đã xin nghỉ buổi này thì dòng chữ dưới thẻ buổi ghi trạng thái đơn (anh Long 29/11/2026).
   const lienKet = h('button', { class: 'nut-chu lien-ket-buoi', type: 'button', onclick: () => suKienBuoi(toi, capDon) });
   const veLienKet = (d) => dat(lienKet, d ? ['Đơn xin nghỉ ', nhanDon(d)] : 'Chi tiết và xin nghỉ', mui());
-  const capDon = async () => veLienKet((await S.db.donCuaToi(S.toi.id).catch(() => [])).find(d => toi && d.buoi_id === toi.id));
+  const capDon = async don => {
+    if (don !== undefined) return veLienKet(don);
+    try { veLienKet((await S.db.donCuaToi(S.toi.id, toi.id, true))[0]); } catch (_) {}
+  };
   if (toi) veLienKet(donToi.find(d => d.buoi_id === toi.id));
   // Một nút chính, nhiều nhất một nút phụ; "Chi tiết buổi, xin nghỉ" là dòng chữ.
   const nutBuoi = toi ? [
@@ -356,7 +398,7 @@ export async function manHomNay(vung) {
       h('div', { class: 'hn-ben' }, nhanh, hop.gon, the24,
         // Khảo sát đang mở chưa gửi (migration 0021); quản trị, Ban cố vấn thấy thêm dòng kết quả.
         khaoSat,
-        canBB ? nhom(null, dong({ tieu: `Nhà bạn trực buổi ${canBB.ten} (${ngay(canBB.bat_dau)}): chưa chốt biên bản`, truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('phieu')), href: '#lich/bien-ban/' + canBB.buoi_id })) : null,
+        choBienBan,
         // Lịch tuần khả thi chuyển vào tab Công cụ (anh Long 24/11/2026).
         tuyenQuanMo ? nhom(null, dong({ truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('phieu')), tieu: 'Tuyển quân đang mở', phu: 'Phiếu đánh giá thí sinh', href: '#tuyen-quan' })) : null,
         // Junior được xếp nhà tại tiệc Tất niên, trước Tết Nguyên đán (anh Long đính chính 25/11/2026; trước đó ghi "chọn nhà sau Tết").
@@ -366,6 +408,7 @@ export async function manHomNay(vung) {
           h('div', { class: 'sau-nha' }, DS_NHA.map(n => h('span', { style: `--nha-goc:${NHA[n].mau};--nha-nen:${NHA[n].nhat}`, title: n }, h('img', { src: `img/${NHA[n].anh}.webp`, alt: n }))))) : null)),
     h('p', { class: 'chu-nho giua-chu' }, 'Năm học ' + nam.nhan));
   vung.classList.add('co-hero');
+  await Promise.all(phu.map(chen => chen()));
 }
 
 export const soanThongBao = (cu, sauKhi) => {

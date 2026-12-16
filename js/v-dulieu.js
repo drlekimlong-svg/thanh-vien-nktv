@@ -148,10 +148,13 @@ export function oDongY(khiDoi) {
   return { el, giaTri: () => ({ dong_y: chinh.checked, dang_anh: anh.checked }) };
 }
 
-/** Còn phải hỏi không: chưa trả lời, từ chối, hoặc đã đồng ý một phiên bản cũ. undefined = không đọc được (chưa có migration). */
+/** Lỗi mạng là chưa xác định. Chỉ mở ứng dụng khi đọc được đúng phiên bản đã đồng ý. */
 export async function canHoi() {
   let dy;
-  try { dy = await S.db.dongYCuaToi(); } catch (e) { console.warn('Chưa đọc được lời đồng ý:', e.message); return { can: false }; }
+  try { dy = await S.db.dongYCuaToi(); } catch (e) {
+    if (e.status === 401) throw e;
+    return { loi: true };
+  }
   return { can: !dy || !dy.dong_y || dy.phien_ban !== PHIEN_BAN, dy };
 }
 

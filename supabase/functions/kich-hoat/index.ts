@@ -2,6 +2,14 @@
 // Cũng dùng khi quên mật khẩu: quản trị cấp mã mới, chạy lại đúng các bước này.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+// Chỉ ghi bước bị lỗi và mã kỹ thuật. Không ghi nguyên lỗi SDK hoặc dữ liệu gửi lên.
+function baoLoi(buoc: string, loi: unknown) {
+  const e = loi as { code?: string; status?: number } | null;
+  const ma = String(e?.code ?? "");
+  console.error("kich-hoat", buoc, /^(?:[0-9A-Z]{5}|PGRST\d{3}|weak_password|email_exists|user_not_found|over_request_rate_limit)$/.test(ma) ? ma : "khac",
+    typeof e?.status === "number" ? e.status : null);
+}
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -27,22 +35,22 @@ Deno.serve(async (req) => {
   });
 
   const { data: kt, error: e1 } = await sb.rpc("kiem_tra_kich_hoat", { p_ma: ma, p_code: code });
-  if (e1) { console.error(e1); return tra({ ok: false, loi: "Máy chủ đang lỗi. Thử lại sau." }, 500); }
+  if (e1) { baoLoi("kiem_tra", e1); return tra({ ok: false, loi: "Máy chủ đang lỗi. Thử lại sau." }, 500); }
   if (!kt.ok) return tra({ ok: false, loi: kt.loi }, 400);
 
   let userId: string = kt.user_id;
   if (userId) {
     const { error } = await sb.auth.admin.updateUserById(userId, { password: matKhau });
-    if (error) { console.error(error); return tra({ ok: false, loi: "Không đặt được mật khẩu. Thử mật khẩu khác." }, 400); }
+    if (error) { baoLoi("dat_mat_khau", error); return tra({ ok: false, loi: "Không đặt được mật khẩu. Thử mật khẩu khác." }, 400); }
   } else {
     // Tài khoản không có hộp thư thật; địa chỉ này chỉ là tên đăng nhập, không thư nào được gửi tới.
     const email = `${ma.toLowerCase()}@${Deno.env.get("MIEN_TAI_KHOAN") ?? "drlekimlong-svg.github.io"}`;
     const { data, error } = await sb.auth.admin.createUser({ email, password: matKhau, email_confirm: true });
-    if (error || !data.user) { console.error(error); return tra({ ok: false, loi: "Không tạo được tài khoản. Báo lại cho quản trị." }, 500); }
+    if (error || !data.user) { baoLoi("tao_tai_khoan", error); return tra({ ok: false, loi: "Không tạo được tài khoản. Báo lại cho quản trị." }, 500); }
     userId = data.user.id;
   }
 
   const { error: e2 } = await sb.rpc("hoan_tat_kich_hoat", { p_id: kt.id, p_user: userId });
-  if (e2) { console.error(e2); return tra({ ok: false, loi: "Máy chủ đang lỗi. Thử lại sau." }, 500); }
+  if (e2) { baoLoi("hoan_tat", e2); return tra({ ok: false, loi: "Máy chủ đang lỗi. Thử lại sau." }, 500); }
   return tra({ ok: true });
 });

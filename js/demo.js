@@ -361,6 +361,7 @@ export function demo(vai) {
     async nguoiDiemDanh(b) { return giao.filter(g => g.buoi_id === b).map(g => ({ thanh_vien_id: g.thanh_vien_id })); },
     async datNguoiDiemDanh(b, ids) { for (let i = giao.length - 1; i >= 0; i--) if (giao[i].buoi_id === b) giao.splice(i, 1); ids.forEach(x => giao.push({ buoi_id: b, thanh_vien_id: x })); },
     async dsThanhVien() { await gioi(); return tv.map(t => Object.assign({}, t)); },
+    async tvHoSo(id) { return (await this.dsThanhVien()).find(t => t.id === id); },
     async dsThanhVienPhanVai() { await gioi(); return tv.map(t => Object.assign({}, t)); },
     // Bản chạy thử không có kho ảnh: giữ nguyên data URL để xem thử ngay trên máy.
     async taiMocBuoi(dot, b, data) { await gioi(); return data; },
@@ -524,7 +525,9 @@ export function demo(vai) {
       return hd.filter(x => x.trang_thai === 'dat' && x.loai !== 'khac' && x.ngay >= tu && x.ngay <= den)
         .map(x => ({ ...x, thanh_vien: tv.find(t => t.id === x.thanh_vien_id) }));
     },
-    async donCuaToi(id) { return don.filter(d => d.thanh_vien_id === id).map(d => Object.assign({}, d, { buoi: buoi.find(b => b.id === d.buoi_id) })); },
+    async donCuaToi(id, bId) { return don.filter(d => d.thanh_vien_id === id && (!bId || d.buoi_id === bId)).map(d => Object.assign({}, d, { buoi: buoi.find(b => b.id === d.buoi_id) })); },
+    async buoiVaDon(tu, den, id) { return Promise.all([this.dsBuoi(tu, den), this.donCuaToi(id)]); },
+    async thongBaoVaDoc(id, dotId) { return Promise.all([dotId ? this.thongBaoDot(dotId) : this.dsThongBao(), this.daDoc(id)]); },
     async guiXinNghi(b, ly) { const c = don.find(d => d.buoi_id === b && d.thanh_vien_id === me().id); if (c) Object.assign(c, { ly_do: ly, trang_thai: 'cho' }); else don.push({ id: uid(), buoi_id: b, thanh_vien_id: me().id, ly_do: ly, trang_thai: 'cho', gui_luc: new Date().toISOString() }); },
     async huyXinNghi(id) { don.splice(don.findIndex(d => d.id === id), 1); },
     async dsDon(tt_) { return don.filter(d => !tt_ || d.trang_thai === tt_).map(d => Object.assign({}, d, { buoi: buoi.find(b => b.id === d.buoi_id), thanh_vien: tv.find(t => t.id === d.thanh_vien_id) })); },

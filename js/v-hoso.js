@@ -110,8 +110,7 @@ export async function manHoSo(vung, idKhac) {
   const laToi = !idKhac || idKhac === S.toi.id;
   let tv = S.toi;
   if (!laToi) {
-    const ds = await S.db.dsThanhVien();
-    tv = ds.find(x => x.id === idKhac);
+    tv = await S.db.tvHoSo(idKhac);
     if (!tv) throw new Error('Không tìm thấy thành viên này.');
   }
   const [nl, gn, hd, cc, diem, dc, pc, ct] = await Promise.all([

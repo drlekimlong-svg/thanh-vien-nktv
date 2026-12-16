@@ -12,19 +12,20 @@ export function conBuoi(b, nay = Date.now()) {
 const TT_DON = { cho: 'Chờ duyệt', duyet: 'Đã duyệt', tu_choi: 'Không duyệt' };
 export const nhanDon = (d) => h('span', { class: 'the-nhan ' + d.trang_thai }, TT_DON[d.trang_thai]);
 
-const taiDon = () => S.db.donCuaToi(S.toi.id);
-
 /** Sheet chi tiết một buổi: nội dung, trạng thái của tôi, xin nghỉ. */
 export async function suKienBuoi(b, sauKhi) {
   const noiDung = h('div', null, h('div', { class: 'dang-tai' }, 'Đang tải…'));
   const s = moSheet({ tieuDe: 'Buổi sinh hoạt', noiDung });
   // Gửi, hủy đơn xong thì vẽ lại ngay trong khung, có dòng báo ở đầu (anh Long 29/11/2026: các bạn không biết đơn đã gửi chưa).
   const sauViec = async (bao) => {
-    try { await ve(bao); s.than.scrollTop = 0; } catch (_) { s.dong(); toast(bao === 'gui' ? 'Đã gửi đơn xin nghỉ' : 'Đã hủy đơn'); }
-    if (sauKhi) sauKhi();
+    // Kết quả trong hộp cũng là trạng thái mới nhất cho danh sách bên ngoài.
+    // null = không còn đơn, undefined = đọc lỗi nên danh sách phải hỏi lại.
+    let don;
+    try { don = await ve(bao); s.than.scrollTop = 0; } catch (_) { s.dong(); toast(bao === 'gui' ? 'Đã gửi đơn xin nghỉ' : 'Đã hủy đơn'); }
+    if (sauKhi) sauKhi(don);
   };
   const ve = async (bao) => {
-  const [don, lichSu, lichBuoi] = await Promise.all([taiDon(), S.db.lichSuCuaToi(b.bat_dau, b.bat_dau), S.db.lichCuaBuoi(b.id).catch(() => null)]);
+  const [don, lichSu, lichBuoi] = await Promise.all([S.db.donCuaToi(S.toi.id, b.id), S.db.lichSuCuaToi(b.bat_dau, b.bat_dau), S.db.lichCuaBuoi(b.id).catch(() => null)]);
   const toiDon = don.find(d => d.buoi_id === b.id);
   const toi = lichSu.find(x => x.buoi_id === b.id);
   const daQua = new Date(b.bat_dau) < new Date();
@@ -67,6 +68,7 @@ export async function suKienBuoi(b, sauKhi) {
         onclick: async () => { if (await xacNhan({ tieuDe: 'Hủy đơn này?', nut: 'Hủy đơn', nguy: true })) { if (await thu(() => S.db.huyXinNghi(toiDon.id))) sauViec('huy'); } }
       }, 'Hủy đơn') : null) : null,
     !coMat && (!toiDon || toiDon.trang_thai === 'tu_choi') && !b.dong ? form : null);
+  return toiDon ? { buoi_id: b.id, trang_thai: toiDon.trang_thai } : null;
   };
   const tai = () => ve().catch(() => dat(noiDung, rong('Chưa tải được chi tiết buổi sinh hoạt.'),
     h('button', { type: 'button', class: 'nut phu day', onclick: tai }, 'Thử lại')));
@@ -98,11 +100,12 @@ export function suKienBuoiCT(b) {
 
 export async function manLich(vung) {
   const nam = namHoc();
-  const [ds0, don, ct, cc] = await Promise.all([
-    S.db.dsBuoi(nam.tu, nam.den), taiDon(),
+  const [[ds0, don], ct, cc] = await Promise.all([
+    S.db.buoiVaDon(nam.tu, nam.den, S.toi.id),
     S.db.buoiChuongTrinh(nam.tu, nam.den).catch(() => []),
     S.db.chuyenCan(S.toi.id, nam.tu, nam.den).catch(() => null)
   ]);
+  if (!vung.isConnected) return;
   const ds = ds0.concat(ct).sort((a, b) => Date.parse(a.bat_dau) - Date.parse(b.bat_dau));
   const chuan = s => boDau(s).replace(/[^a-z0-9]+/g, ' ').trim();
   const chiMuc = new Map(ds.map(b => [b.id, chuan([
@@ -114,9 +117,9 @@ export async function manLich(vung) {
   // Cập nhật tại chỗ để không mất bộ lọc, vị trí trong danh sách sau khi gửi hoặc hủy đơn.
   const hang = b => {
     const tt = h('span', { class: 'lich-don' }, mapDon.has(b.id) ? nhanDon(mapDon.get(b.id)) : null);
-    const capNhatDon = async () => {
+    const capNhatDon = async donMoi => {
       try {
-        const d = (await taiDon()).find(x => x.buoi_id === b.id);
+        const d = donMoi === undefined ? (await S.db.donCuaToi(S.toi.id, b.id, true))[0] : donMoi;
         if (d) mapDon.set(b.id, d); else mapDon.delete(b.id);
         dat(tt, d ? nhanDon(d) : null);
       } catch (_) { toast('Chưa cập nhật được trạng thái đơn. Mở lại Lịch để kiểm tra.', true); }

@@ -175,7 +175,7 @@ export async function manQlBaiGiay(vung, id, viec) {
   if (!S.toi.la_quan_tri) throw new Error('Màn hình này dành cho quản trị và Ban cố vấn.');
   if (id === 'moi') return manThongTin(vung, null);
   const admin = !!S.toi.la_admin;
-  const [td, kq] = await Promise.all([S.db.tienDoBaiGiay(id), admin ? S.db.ketQuaBaiGiay(id) : null]);
+  const [td, kq] = await Promise.all([S.db.tienDoBaiGiay(id), admin && viec !== 'sua' ? S.db.ketQuaBaiGiay(id) : null]);
   const b = td.bai;
   if (viec === 'sua') return manThongTin(vung, b);
   const lai = () => manQlBaiGiay(vung, id);

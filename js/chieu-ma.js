@@ -31,26 +31,40 @@ export async function moChieuMa(b, { khiDong } = {}) {
   const goc = h('div', { class: 'chieu-ma', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mã điểm danh buổi ' + b.ten });
   document.body.append(goc);
   try { goc.requestFullscreen && goc.requestFullscreen().catch(() => {}); } catch (_) {}
-  let hen = 0, henDem = 0, khoaMan = null, daDong = false;
-  const dong = () => {
+  let hen = 0, henDem = 0, khoaMan = null, daDong = false, dangDem = false;
+  const dong = (taiLai = true) => {
     if (daDong) return; daDong = true;
     clearInterval(hen); clearInterval(henDem);
     try { khoaMan && khoaMan.release(); } catch (_) {}
     try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (_) {}
     document.removeEventListener('keydown', khiPhim);
     document.removeEventListener('visibilitychange', xinLai);
+    document.removeEventListener('visibilitychange', doiHienThi);
     goc.remove();
     try { if (truoc && truoc.focus) truoc.focus({ preventScroll: true }); } catch (_) {}
-    if (khiDong) khiDong();
+    if (taiLai && khiDong) khiDong();
+  };
+  // Tách nhịp vẽ mã khỏi nhịp hỏi số tổng. Khi quay lại phải tạo mã theo giờ hiện tại ngay.
+  const doiHienThi = () => {
+    clearInterval(hen); clearInterval(henDem);
+    if (document.hidden || daDong) return;
+    ve(); hen = setInterval(ve, 250);
+    dem(); henDem = setInterval(dem, 10000);
   };
   const khiPhim = (e) => { if (e.key === 'Escape') dong(); };
   // Khóa màn hình sáng tự nhả khi đổi cửa sổ: xin lại khi trang hiện lại (buổi dài 3 giờ).
-  const xinLai = async () => { if (!daDong && document.visibilityState === 'visible' && navigator.wakeLock) try { khoaMan = await navigator.wakeLock.request('screen'); } catch (_) {} };
+  const xinLai = async () => {
+    if (daDong || document.hidden || !navigator.wakeLock || (khoaMan && !khoaMan.released)) return;
+    try {
+      khoaMan = await navigator.wakeLock.request('screen');
+      if (daDong) await khoaMan.release();
+    } catch (_) {}
+  };
   document.addEventListener('keydown', khiPhim);
   document.addEventListener('visibilitychange', xinLai);
-  khiRoi(dong);
+  khiRoi(() => dong(false)); // Đã chuyển trang, không tải lại bảng điểm danh sắp bị gỡ.
   const nutToan = h('button', { class: 'nut nho phu', type: 'button', onclick: () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else goc.requestFullscreen && goc.requestFullscreen().catch(() => {}); } }, 'Toàn màn hình');
-  const nutDong = h('button', { class: 'nut nho', type: 'button', onclick: dong }, 'Đóng');
+  const nutDong = h('button', { class: 'nut nho', type: 'button', onclick: () => dong() }, 'Đóng');
   const hop = h('div', { class: 'cm-qr' }), vach = h('i'), dongHo = h('div', { class: 'cm-gio' });
   const vangDai = h('div', { class: 'cm-vang', hidden: true }), so = h('div', { class: 'cm-so' }, '…'), soRa = h('div', { class: 'cm-so-ra' });
   dat(goc,
@@ -64,8 +78,7 @@ export async function moChieuMa(b, { khiDong } = {}) {
     h('div', { class: 'cm-giua' }, hop, h('div', { class: 'chieu-vach' }, vach), dongHo),
     h('div', { class: 'cm-chan' }, so, soRa));
   nutDong.focus();
-  try { if (navigator.wakeLock) khoaMan = await navigator.wakeLock.request('screen'); } catch (_) {}
-  if (daDong) { try { khoaMan && khoaMan.release(); } catch (_) {} return; }
+  xinLai();
 
   let khoa;
   try {
@@ -77,11 +90,14 @@ export async function moChieuMa(b, { khiDong } = {}) {
   }
   if (daDong) return;
 
-  let wCu = -1, dangVe = false;
+  let wCu = -1, dangVe = false, giayCu = -1;
   const ve = async () => {
     const nay = Date.now() + (S.lech || 0), w = Math.floor(nay / 1000 / BUOC);
-    dongHo.textContent = F_GIAY.format(new Date(nay));
     vach.style.transform = `scaleX(${(BUOC - (nay / 1000) % BUOC) / BUOC})`;
+    const giay = Math.floor(nay / 1000);
+    if (giay === giayCu) return;
+    giayCu = giay;
+    dongHo.textContent = F_GIAY.format(new Date(nay));
     const k = trongKhungChieu(b, nay);
     vangDai.hidden = k.trongKhung && k.conNhanVao;
     if (!vangDai.hidden) vangDai.textContent = !k.trongKhung ? 'Ngoài giờ của buổi này, học viên quét sẽ bị từ chối.' : `Từ ${F_PHUT.format(new Date(k.mocVao))} chỉ người đã vào mới tự quét ra được. Bạn tới muộn cần Ban tổ chức quét Mã điểm danh.`;
@@ -93,13 +109,17 @@ export async function moChieuMa(b, { khiDong } = {}) {
   };
   let chuSo = '';
   const dem = async () => {
+    if (dangDem || document.hidden || daDong) return;
+    dangDem = true;
     try {
       const r = await S.db.soTongBuoi(b.id);
+      if (daDong) return;
       chuSo = `Đã điểm danh vào: ${(r.dung || 0) + (r.tre || 0)}/${r.tong || 0}`;
       so.textContent = chuSo;
       soRa.textContent = b.ra_sau_phut !== null && b.ra_sau_phut !== undefined ? `Đã điểm danh ra: ${r.da_ra || 0}` : '';
     } catch (_) { so.textContent = chuSo ? chuSo + ' (chưa cập nhật)' : 'Chưa đếm được'; }
+    finally { dangDem = false; }
   };
-  ve(); hen = setInterval(ve, 250);
-  dem(); henDem = setInterval(dem, 10000);
+  document.addEventListener('visibilitychange', doiHienThi);
+  doiHienThi();
 }

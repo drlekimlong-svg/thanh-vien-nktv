@@ -7,7 +7,7 @@ import {
 import { soanThongBao, linkThe } from './v-homnay.js';
 import { nhanDon } from './v-lich.js';
 import { BAC, LOAI_HD, BANG_MINH_HOA } from './v-hoso.js';
-import { batMayQuet, docAnh, moAmThanh, kieu, noi, batGiong, datGiong, hangCho } from './quet.js';
+import { batMayQuet, docAnh, moAmThanh, kieu, noi, batGiong, datGiong, hangCho, loiTam } from './quet.js';
 import { docMa, conHan } from './ma-dong.js';
 import { moChieuMa } from './chieu-ma.js';
 import { manDsBai, manSoanBai, manThongKeBai } from './v-qltest.js';
@@ -269,17 +269,30 @@ function suaThanhVien(t, sauKhi) {
 }
 
 async function manThanhVien(vung) {
-  const ds = await S.db.dsThanhVien();
+  const ds = await S.db.dsThanhVien({ chiTiet: true, inThe: S.toi.la_quan_tri });
   const lai = () => manThanhVien(vung);
   const loc = { tim: '', hd: 'co', nha: '' };
   const chuan = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
   const vungDs = h('div');
   const dem = h('span');
+  const tuKhoa = new Map(ds.map(t => [t, chuan(t.ho_ten + ' ' + t.ma + ' gen' + t.gen + ' ' + moTaTV(t))]));
   const ve = () => {
     const k = chuan(loc.tim);
-    const kq = ds.filter(t => (loc.hd === 'tat' || (loc.hd === 'co') === t.hoat_dong) && dungNha(t, loc.nha) && (!k || chuan(t.ho_ten + ' ' + t.ma + ' gen' + t.gen + ' ' + moTaTV(t)).includes(k)));
+    const kq = ds.filter(t => (loc.hd === 'tat' || (loc.hd === 'co') === t.hoat_dong) && dungNha(t, loc.nha) && (!k || tuKhoa.get(t).includes(k)));
     dem.textContent = kq.length + ' người';
-    dat(vungDs, kq.length ? h('div', { class: 'nhom' }, kq.slice(0, 300).map(t => dong({ tieu: t.ho_ten, phu: [t.ma, moTaTV(t), t.chuc_vu ? CHUC_VU[t.chuc_vu] : null, t.ghi_chu].filter(Boolean).join(' · '), onclick: () => suaThanhVien(t, lai) }))) : rong('Không có ai khớp.'));
+    if (!kq.length) return dat(vungDs, rong('Không có ai khớp.'));
+    const nhomTV = h('div', { class: 'nhom' });
+    let daVe = 0;
+    const them = h('button', { class: 'nut phu day', type: 'button', onclick: () => veTiep() });
+    const veTiep = () => {
+      const trang = kq.slice(daVe, daVe + 100);
+      nhomTV.append(...trang.map(t => dong({ tieu: t.ho_ten, phu: [t.ma, moTaTV(t), t.chuc_vu ? CHUC_VU[t.chuc_vu] : null, t.ghi_chu].filter(Boolean).join(' · '), onclick: () => suaThanhVien(t, lai) })));
+      daVe += trang.length;
+      if (daVe >= kq.length) them.remove();
+      else them.textContent = 'Xem thêm · còn ' + (kq.length - daVe) + ' người';
+    };
+    dat(vungDs, nhomTV, them);
+    veTiep();
   };
   const vien = (nhan, duoc, bat) => { const n = h('button', { class: 'vien', type: 'button', 'aria-pressed': duoc() ? 'true' : 'false', onclick: () => { bat(); hang.querySelectorAll('.vien').forEach(v => v.__cn()); ve(); } }, nhan); n.__cn = () => n.setAttribute('aria-pressed', duoc() ? 'true' : 'false'); return n; };
   const hang = h('div', { class: 'chon-ngang' },
@@ -483,17 +496,26 @@ async function manDsBuoi(vung) {
    hàng chờ khi mất mạng, giọng nói và bảng danh sách dùng chung một bản mã.
    tc = { b, quanLy, diemDanhDuoc, lui, luiNhan, sua, dongBuoi, lai } */
 export async function manMotBuoi(vung, id, tc) {
-  let b = tc ? tc.b : (await S.db.dsBuoi()).find(x => x.id === id);
+  const b = tc ? tc.b : S.db.motBuoi ? await S.db.motBuoi(id) : (await S.db.dsBuoi()).find(x => x.id === id);
   if (!b) throw new Error('Không tìm thấy buổi này.');
-  let bang = await S.db.bangDiemDanh(id);
+  if (!vung.isConnected) return;
   const pt = tc ? !!tc.quanLy : S.toi.la_phu_trach;
   // Người được giao điểm danh buổi này quét và ghi tay được tới khi buổi đóng.
   const duocGiao = tc ? !!tc.diemDanhDuoc : (S.toi.buoi_diem_danh || []).includes(id);
   const coThe = (pt || duocGiao) && (!b.dong || S.toi.la_quan_tri);
-  // Buổi của đợt: không tra danh sách thành viên CLB, nên mã cố định đi thẳng lên máy chủ.
-  const tv = !tc && pt ? await S.db.dsThanhVien() : [];
+  // Mã động đã tra được trong bảng điểm danh. Chỉ cần danh sách CLB khi dùng mã thẻ hoặc phân công.
+  let dsTV;
+  const layTV = () => dsTV ||= (S.db.tvDiemDanh ? S.db.tvDiemDanh() : S.db.dsThanhVien())
+    .catch(e => { dsTV = null; throw e; });
+  let [bang, giao, tv] = await Promise.all([
+    S.db.bangDiemDanh(id),
+    !tc && S.toi.la_quan_tri ? S.db.nguoiDiemDanh(id).catch(() => []) : [],
+    !tc && pt && coThe && S.caiDat.chi_nhan_ma_dong !== true ? layTV() : []
+  ]);
+  if (!vung.isConnected) return;
+  if (giao.some(g => !bang.some(r => r.thanh_vien_id === g.thanh_vien_id))) tv = await layTV();
+  if (!vung.isConnected) return;
   const theoKhoa = new Map(tv.map(t => [t.khoa_qr, t]));
-  const giao = !tc && S.toi.la_quan_tri ? await S.db.nguoiDiemDanh(id).catch(() => []) : [];
   const coGioRa = b.ra_sau_phut !== null && b.ra_sau_phut !== undefined;
   let loc = 'tat', locCap = 'tat', timChu = '';
   const lai = () => (tc ? tc.lai() : manMotBuoi(vung, id));
@@ -565,7 +587,11 @@ export async function manMotBuoi(vung, id, tc) {
       onclick: coThe ? () => suaLuot(r) : null, muiTen: false
     });
   const capNhat = () => { veSo(); veDs(); };
-  const taiLai = async () => { bang = await S.db.bangDiemDanh(id); capNhat(); };
+  const taiLai = async () => {
+    if (!vungSo.isConnected) return;
+    bang = await S.db.bangDiemDanh(id);
+    if (vungSo.isConnected) capNhat();
+  };
 
   /* Ghi tay, xóa lượt, ghi vắng có phép */
   const suaLuot = (r) => {
@@ -595,7 +621,7 @@ export async function manMotBuoi(vung, id, tc) {
   const lop = h('div', { class: 'phu-quet', hidden: true, 'aria-hidden': 'true' });
   const demMat = h('div', { class: 'dem-quet' });
   const ketQua = h('div', { 'aria-live': 'polite' });
-  const baoCho = h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:12px' });
+  const baoCho = h('div', { class: 'chu-nho giua-chu', style: 'margin-bottom:12px', 'aria-live': 'polite' });
   let tatMay = null, cuoi = { k: '', t: 0 }, henAn = 0, nghiDen = 0;
   const nutCam = h('button', { class: 'nut', type: 'button', onclick: async () => {
     if (tatMay) { tatMay(); tatMay = null; nutCam.textContent = 'Bật máy quét'; baoCam.hidden = false; return; }
@@ -625,14 +651,36 @@ export async function manMotBuoi(vung, id, tc) {
     if (loai !== 'cho') nghiDen = Date.now() + 900;
     dat(ketQua, h('div', { class: 'ket-qua-quet ' + (loai === 'ok' || loai === 'roi' ? 'ok' : loai === 'loi' ? 'loi' : 'canh') }, h('div', { class: 'tieu' }, tieu), phu ? h('div', { class: 'phu' }, phu) : null));
   };
-  const capNhatCho = () => { const n = hangCho.doc().length; baoCho.textContent = n ? `${n} lượt đang chờ mạng để gửi lên.` : ''; baoCho.hidden = !n; };
+  const chuQuet = () => S.toi?.id ? (S.demo ? 'thu:' : '') + S.toi.id : null;
+  const chu = chuQuet();
+  const tuGui = () => !!chu && chu === chuQuet() && coThe && !b.dong && !coGioRa && vungSo.isConnected;
+  const capNhatCho = () => {
+    const ds = hangCho.doc().filter(x => x.buoi === id && (x.chu === chu || (!x.chu && pt && !S.demo)));
+    const kiem = ds.filter(x => !tuGui() || !x.chu || x.coGioRa !== false || x.doiSoat || !x.khoa);
+    const cho = ds.length - kiem.length;
+    baoCho.hidden = !ds.length;
+    const xong = async x => {
+      if (!await xacNhan({ tieuDe: 'Đã đối chiếu lượt này?', chu: 'Chỉ bỏ lời nhắc trên máy này. Dữ liệu điểm danh trên máy chủ giữ nguyên.', nut: 'Đã đối chiếu' })) return;
+      if (chu === chuQuet() && !hangCho.capNhat(x, false)) toast('Không cập nhật được hàng chờ.', true);
+      capNhatCho();
+    };
+    dat(baoCho,
+      cho ? h('button', { class: 'nut-chu', type: 'button', onclick: () => dayHang() },
+        cho + ' lượt chưa gửi · Thử gửi lại') : null,
+      kiem.length ? h('div', { class: 'bang-tin' },
+        h('b', null, kiem.length + ' lượt cần đối chiếu'),
+        h('p', null, 'Khi có mạng, tải lại danh sách và kiểm tra giờ vào, giờ ra. Nếu thiếu, ghi tay hoặc nhờ người phụ trách. Không quét lại trước khi kiểm tra.'),
+        h('button', { class: 'nut-chu', type: 'button', onclick: () => thu(taiLai) }, 'Tải lại danh sách'),
+        kiem.map(x => h('div', null, ngayGio(x.luc), x.doiSoat === 'tu_choi' ? ' · Bị từ chối' : ' · Chưa xác nhận',
+          h('button', { class: 'nut-chu', type: 'button', onclick: () => xong(x) }, 'Đã đối chiếu')))) : null);
+  };
   const ghiVaoBang = (t, laTre, tre, luc, cach) => {
     const moi = { thanh_vien_id: t.thanh_vien_id || t.id, ma: t.ma, ho_ten: t.ho_ten, gen: t.gen, nha: t.nha, cap: t.cap, trang_thai: laTre ? 'tre' : 'dung', luc, tre_phut: laTre ? tre : null, cach, ly_do: null };
     const r = bang.find(x => x.thanh_vien_id === moi.thanh_vien_id);
     const cu = r ? Object.assign({}, r) : null;
     if (r) Object.assign(r, moi); else bang.push(moi);
     capNhat();
-    return () => { const x = bang.findIndex(y => y.thanh_vien_id === moi.thanh_vien_id); if (cu) Object.assign(bang[x], cu); else bang.splice(x, 1); capNhat(); };
+    return () => { const x = bang.findIndex(y => y.thanh_vien_id === moi.thanh_vien_id); if (x < 0 || bang[x].luc !== luc) return; if (cu) Object.assign(bang[x], cu); else bang.splice(x, 1); capNhat(); };
   };
   async function nhanMa(chu, cach = 'qr') {
     if (Date.now() < nghiDen) return;
@@ -648,6 +696,11 @@ export async function manMotBuoi(vung, id, tc) {
       t = bang.find(r => r.ma === m.ma) || null;
       if (!conHan(m.w, gioChuan)) return hienKQ('loi', t ? t.ho_ten : 'Mã đã hết hạn', 'Mã đã hết hạn, có thể là ảnh chụp. Nhờ bạn mở lại mã trên app.', 'Mã hết hạn');
     } else {
+      // Giữ tên trên cảnh báo về thẻ in, nhưng chỉ tra khi thật sự gặp mã thẻ.
+      if (!tc && pt && !theoKhoa.size) {
+        const ds = await layTV().catch(() => []);
+        for (const nguoi of ds) theoKhoa.set(nguoi.khoa_qr, nguoi);
+      }
       const x = theoKhoa.get(m.khoa);
       t = x ? Object.assign({ thanh_vien_id: x.id }, x) : null;
       if (S.caiDat.chi_nhan_ma_dong === true) return hienKQ('loi', t ? t.ho_ten : 'Mã cố định', 'Mã trên thẻ in hoặc ảnh chụp không dùng để điểm danh. Nhờ bạn mở app → Mã điểm danh của tôi.', 'Mã cũ');
@@ -677,6 +730,7 @@ export async function manMotBuoi(vung, id, tc) {
     } else hienKQ('cho', 'Đang kiểm tra…', null, null);
     try {
       const kq = await S.db.ghiDiemDanh({ buoi: id, khoa, luc, cach });
+      if (kq?.ok === undefined) throw new Error('Chưa xác nhận được lượt quét.');
       if (kq && kq.ok === false) {
         if (hoanTac) hoanTac();
         return hienKQ('loi', kq.ho_ten || (t && t.ho_ten) || 'Không ghi được', kq.loi, kq.het_han ? 'Mã hết hạn' : kq.ma_cu ? 'Mã cũ' : 'Không hợp lệ');
@@ -699,22 +753,40 @@ export async function manMotBuoi(vung, id, tc) {
         baoXong(kq, kq.tre_phut, kq.luc);
       }
     } catch (e) {
-      // Lượt quét ra không xếp vào hàng chờ: hàng chờ gửi lại như lượt vào nên dễ sai giờ.
-      if (/mạng|máy chủ đang/i.test(e.message) && t && !quetRa) { hangCho.them({ buoi: id, khoa, luc, cach }); capNhatCho(); }
-      else { if (hoanTac) hoanTac(); hienKQ('loi', t ? t.ho_ten : 'Không ghi được', e.message, 'Không ghi được'); }
+      if (hoanTac) hoanTac();
+      if (!loiTam(e)) return hienKQ('loi', 'Không ghi được', e.message, 'Không ghi được');
+      // Khi mất phản hồi, lần gửi trước có thể đã thành công. Quét lặp ở buổi hai chiều
+      // có thể biến giờ vào thành giờ ra, chỉ để lại lời nhắc và không lưu mã QR.
+      const doiSoat = coGioRa || quetRa || !t || b.dong;
+      const luot = { chu, buoi: id, luc, cach, coGioRa };
+      if (doiSoat) luot.doiSoat = 'kiem_tra'; else luot.khoa = khoa;
+      if (!chu || !hangCho.them(luot)) return hienKQ('loi', 'Không lưu được lượt quét', 'Ghi lại giờ, kiểm tra danh sách khi có mạng và bổ sung nếu thiếu.', 'Cần kiểm tra');
+      capNhatCho();
+      hienKQ('tre', doiSoat ? 'Cần đối chiếu' : 'Chưa gửi được', doiSoat
+        ? 'Kiểm tra trên máy chủ trước khi quét lại.' : 'Đã lưu trên máy này, chờ gửi khi có mạng.', 'Chưa xác nhận');
     }
   }
-  const dayHang = async () => { if (await hangCho.day(S.db)) { capNhatCho(); taiLai(); } };
+  let dangDay = false;
+  const dayHang = async () => {
+    if (dangDay || !tuGui()) return;
+    dangDay = true;
+    try {
+      const xong = await hangCho.day(S.db, chu, id, tuGui);
+      if (vungSo.isConnected) capNhatCho();
+      if (xong && vungSo.isConnected) await taiLai();
+    }
+    catch (e) { if (vungSo.isConnected) toast(e.message, true); }
+    finally { dangDay = false; }
+  };
   window.addEventListener('online', dayHang);
-  S.huy.push(() => window.removeEventListener('online', dayHang));
-  dayHang();
+  S.huy.push(() => { clearTimeout(henAn); window.removeEventListener('online', dayHang); });
 
   const vien = (nhan, ma) => h('button', { class: 'vien', type: 'button', 'data-ma': ma, 'aria-pressed': loc === ma ? 'true' : 'false', onclick: () => chon(locCap, ma, false) }, nhan);
   const vungLocTT = h('div', { class: 'chon-ngang' }, vien('Tất cả', 'tat'), vien('Có mặt', 'mat'), vien('Trễ', 'tre'), vien('Có phép', 'phep'), vien(b.dong ? 'Vắng' : 'Chưa điểm danh', 'vang'));
 
   /* Giao quyền điểm danh buổi này (quản trị, Ban cố vấn) */
   const giaoQuyen = async () => {
-    const [ds, tt] = await Promise.all([tv.length ? tv : S.db.dsThanhVien(), S.db.tinhTrangKichHoat()]);
+    const [ds, tt] = await Promise.all([layTV(), S.db.tinhTrangKichHoat()]);
     const daKH = new Set(tt.filter(x => x.da_kich_hoat).map(x => x.thanh_vien_id));
     const chon = new Set(giao.map(g => g.thanh_vien_id));
     const ung = ds.filter(t => daKH.has(t.id) && t.hoat_dong).sort((x, y) => (chon.has(y.id) - chon.has(x.id)) || x.ho_ten.localeCompare(y.ho_ten, 'vi'));
@@ -728,7 +800,8 @@ export async function manMotBuoi(vung, id, tc) {
         h('button', { class: 'nut day', type: 'button', onclick: async () => { const ok = await thu(() => S.db.datNguoiDiemDanh(id, [...chon]), 'Đã lưu người điểm danh'); if (ok) { s.dong(); lai(); } } }, 'Lưu'))
     });
   };
-  const tenGiao = giao.map(g => (tv.find(t => t.id === g.thanh_vien_id) || {}).ho_ten).filter(Boolean);
+  const tenGiao = giao.map(g => (bang.find(r => r.thanh_vien_id === g.thanh_vien_id) ||
+    tv.find(t => t.id === g.thanh_vien_id))?.ho_ten).filter(Boolean);
 
   dat(vung,
     tc
@@ -741,6 +814,7 @@ export async function manMotBuoi(vung, id, tc) {
     !tc && S.toi.la_quan_tri ? nhom(null,
       dong({ truoc: icon('xuc_xac'), tieu: 'Gọi ngẫu nhiên', phu: 'Một Junior, một Senior hoặc một nhà đang có mặt', href: '#quan-ly/goi/' + id }),
       dong({ tieu: 'Người điểm danh buổi này', phu: tenGiao.length ? tenGiao.join(', ') : 'Chưa giao ai. Ban cố vấn và người phụ trách luôn điểm danh được.', onclick: giaoQuyen })) : null,
+    !coThe && pt ? baoCho : null,
     coThe ? h('div', null,
       h('div', { class: 'khung-quet' }, video, h('div', { class: 'ngam' }), baoCam, demMat, lop),
       ketQua, baoCho, nhapAnh,
@@ -756,7 +830,7 @@ export async function manMotBuoi(vung, id, tc) {
         const ok = await thu(() => (tc ? tc.dongBuoi(!b.dong) : S.db.suaBuoi(id, { dong: !b.dong })), b.dong ? 'Đã mở lại buổi' : 'Đã đóng buổi');
         if (ok) lai();
       } }, b.dong ? 'Mở lại buổi' : 'Đóng buổi') : null));
-  capNhat(); capNhatCho();
+  capNhat(); capNhatCho(); dayHang();
 }
 
 /* ---------- Đơn xin nghỉ ---------- */

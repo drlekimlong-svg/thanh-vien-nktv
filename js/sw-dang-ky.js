@@ -17,8 +17,14 @@ function dai(worker) {
 }
 
 async function goSach() {
-  (await navigator.serviceWorker.getRegistrations()).forEach(r => r.unregister());
-  (await caches.keys()).filter(k => k.startsWith('nktv-')).forEach(k => caches.delete(k));
+  const goc = new URL('./', location.href).href;
+  const reg = await navigator.serviceWorker.getRegistration(goc);
+  if (reg?.scope === goc) await reg.unregister();
+  for (const k of await caches.keys()) {
+    if (!/^nktv-[a-f0-9]{10}$/.test(k)) continue;
+    const c = await caches.open(k);
+    if (await c.match(goc + 'js/app.js')) await caches.delete(k);
+  }
 }
 
 async function dangKy() {
@@ -33,7 +39,14 @@ async function dangKy() {
     const w = reg.installing;
     if (w) w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) dai(w); });
   });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  // Đổi qua camera hay ứng dụng khác liên tiếp không cần hỏi lại bản phát hành mỗi lần.
+  let vuaKiem = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && navigator.onLine !== false && Date.now() - vuaKiem >= 15 * 60000) {
+      vuaKiem = Date.now();
+      reg.update().catch(() => {});
+    }
+  });
 }
 
 /** Gọi không await ở khối khởi động; mọi lỗi đều nuốt để không ảnh hưởng việc vẽ app. */

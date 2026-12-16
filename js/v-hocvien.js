@@ -20,6 +20,19 @@ const LOP_TT = { soan: 'cho', mo: 'dung', ket_thuc: '' };
 const ngayVN = (d) => d ? ngay(d + 'T12:00:00+07:00') : null;
 const khoang = (d) => [ngayVN(d.bat_dau), ngayVN(d.ket_thuc)].filter(Boolean).join(' – ') || 'Chưa ghi ngày';
 const dotMo = () => (S.toi.dot || []).filter(d => d.trang_thai === 'mo');
+// Tối đa hai đợt cùng lúc, giữ thứ tự trên màn hình và dừng nhận đợt mới khi rời tab.
+async function taiTheoDot(vung, ds, tai) {
+  const kq = [];
+  let tiep = 0;
+  async function lay() {
+    while (tiep < ds.length && vung.isConnected) {
+      const i = tiep++;
+      kq[i] = await tai(ds[i]);
+    }
+  }
+  await Promise.all([lay(), lay()]);
+  return kq;
+}
 const icon = (t) => h('div', { class: 'bieu-tuong' }, bieuTuong(t));
 const thanh = (tieu, href, nhan) =>
   h('div', { class: 'thanh-nho' }, h('div', { class: 'khoang' }, h('a', { class: 'nut-lui', href, style: 'text-decoration:none' }, '‹ ' + nhan)),
@@ -351,17 +364,19 @@ export async function manHVHomNay(vung, veTruoc = true) {
   const loiChao = h('h1', { class: 'tieu-de-lon' }, 'Chào ', S.toi.ho_ten ? S.toi.ho_ten.trim().split(/\s+/).pop() : 'bạn');
   const lai = () => manHVHomNay(vung, false);
   if (veTruoc) dat(vung, loiChao, hangONhanh(dChinh, null), dangTai());
-  const tc = mo.length ? await S.db.hvTrangChu().catch(() => null) : null;
-  // Phiếu trả lời bài giấy của buổi mình đã điểm danh (migration 0025); máy chủ chưa có migration thì khối này rỗng.
-  const phieuGiay = mo.length ? await khoiBaiGiay() : [];
-  // Phiếu đang mở của các đợt đang học, chưa gửi thì hiện lên như một việc cần làm.
-  const phieu = [];
+  // Ba nguồn độc lập. Không đợi lịch rồi mới tải bài giấy và phiếu.
   let loiPhieu = false;
-  for (const d of mo) {
-    const ps = await S.db.dsPhieuDot(d.id).catch(() => { loiPhieu = true; return []; });
-    ps.filter(p => p.duoc_gui && !p.toi_da_gui)
-      .forEach(p => phieu.push(Object.assign({ dot_ma: d.ma }, p)));
-  }
+  const [tc, phieuGiay, theoDot] = mo.length ? await Promise.all([
+    S.db.hvTrangChu().catch(() => null),
+    khoiBaiGiay(),
+    taiTheoDot(vung, mo, async d => {
+      const ps = await S.db.dsPhieuDot(d.id).catch(() => { loiPhieu = true; return []; });
+      return ps.filter(p => p.duoc_gui && !p.toi_da_gui).map(p => ({ dot_ma: d.ma, ...p }));
+    })
+  ]) : [null, [], []];
+  if (!vung.isConnected || location.hash !== vet) return;
+  const phieu = theoDot.flat();
+  const buoiCoPhieu = new Set(phieu.filter(p => p.buoi).map(p => p.buoi.id));
   const nay = tc && tc.bay_gio ? new Date(tc.bay_gio).getTime() : Date.now() + (S.lech || 0);
   // Chỉ buổi của mình: buổi không cần chọn ca, ca đã chọn, hoặc đã điểm danh (máy chủ trả mọi buổi của đợt trong 30 giờ tới).
   const buoiGan = ((tc && tc.buoi_gan) || []).filter(b => !b.can_dang_ky || b.toi_dang_ky || b.toi_vao);
@@ -404,7 +419,7 @@ export async function manHVHomNay(vung, veTruoc = true) {
       : `Đã điểm danh ${gio(b.toi_vao)}`;
     let chuPhieu = null;
     if (b.toi_vao) {
-      if (phieu.some(p => p.buoi && p.buoi.id === b.id)) chuPhieu = 'Phiếu: chưa gửi, ở Việc cần làm.';
+      if (buoiCoPhieu.has(b.id)) chuPhieu = 'Phiếu: chưa gửi, ở Việc cần làm.';
       else if (b.toi_cong_nhan && !choRa(b)) chuPhieu = 'Buổi đã được công nhận.';
       else if (b.toi_cong_nhan) chuPhieu = null;   // đang chờ ra: dòng trạng thái đã nhắc giờ ra
       else if (b.toi_cho_phieu && loiPhieu) chuPhieu = 'Chưa tải được phiếu. Chạm lại tab Hôm nay.';
@@ -446,7 +461,6 @@ export async function manHVHomNay(vung, veTruoc = true) {
     }
   });
 
-  if (location.hash !== vet) return;   // học viên đã sang trang khác trong lúc tải
   dat(vung,
     loiChao,
     hangONhanh(dChinh, buoiDang),
@@ -463,7 +477,7 @@ export async function manHVHomNay(vung, veTruoc = true) {
 
     tc && tc.thong_bao_moi ? nhom(null, dong({
       tieu: `${tc.thong_bao_moi} thông báo chưa đọc`, phu: 'Thông báo của đợt bạn đang học',
-      truoc: icon('chuong'), onclick: () => moThongBaoHV(lai)
+      truoc: icon('chuong'), onclick: e => moThongBaoHV(vung, e.currentTarget, lai)
     })) : null,
 
     // Mỗi khóa là một thẻ mang ảnh của mùa đó; bấm vào là vào trang khóa.
@@ -499,22 +513,49 @@ async function moZalo(d) {
 }
 
 /* ---------- Thông báo của các đợt ---------- */
-async function moThongBaoHV(sauKhi) {
-  const dot = S.toi.dot || [];
-  const ds = [];
-  for (const d of dot) {
-    const tb = await S.db.thongBaoDot(d.id).catch(() => []);
-    tb.forEach(x => ds.push(Object.assign({ dot_ma: d.ma }, x)));
+// Tin ghim và hộp thư dùng chung trạng thái trong một lần xem khóa. Ghi lỗi thì lần sau vẫn thử lại.
+function tinHocVien(ids = []) {
+  const daDoc = new Set(ids), dangGhi = new Set();
+  async function mo(x, sauKhi) {
+    if (daDoc.has(x.id) || dangGhi.has(x.id)) return moThongBao(x, null, true);
+    dangGhi.add(x.id);
+    try {
+      await moThongBao(x, () => { daDoc.add(x.id); if (sauKhi) sauKhi(); });
+    } finally { dangGhi.delete(x.id); }
   }
-  const doc = new Set(await S.db.daDoc(S.toi.id).catch(() => []));
-  const than = h('div');
-  const ve = () => dat(than, ds.length ? nhom(null, ds.map(x => dong({
-    tieu: x.tieu_de, phu: [x.dot_ma, ngay(x.dang_luc), x.ghim ? 'Đã ghim' : null].filter(Boolean).join(' · '),
-    truoc: h('div', { class: 'bieu-tuong', style: doc.has(x.id) ? 'opacity:.45' : null }, bieuTuong('chuong')),
-    onclick: () => moThongBao(x, () => { doc.add(x.id); ve(); if (sauKhi) sauKhi(); })
-  }))) : rong('Chưa có thông báo nào.'));
-  ve();
-  moSheet({ tieuDe: 'Thông báo', noiDung: than });
+  return { daDoc, mo };
+}
+
+async function moThongBaoHV(vung, nut, sauKhi, tin = tinHocVien()) {
+  if (nut.hasAttribute('aria-busy')) return;
+  nut.setAttribute('aria-busy', 'true');
+  const theoDot = await taiTheoDot(vung, S.toi.dot || [], async d => {
+    const [tb, doc] = await S.db.thongBaoVaDoc(S.toi.id, d.id).catch(() => [[], []]);
+    doc.forEach(id => tin.daDoc.add(id));
+    return tb.map(x => ({ dot_ma: d.ma, ...x }));
+  }).finally(() => nut.removeAttribute('aria-busy'));
+  if (!nut.isConnected) return;
+  const ds = theoDot.flat(), than = h('div');
+  // Đọc nhiều tin liên tiếp chỉ làm mới trang Hôm nay một lần khi đóng hộp thư.
+  let doi = false, dangMo = 0;
+  function capNhat() {
+    if (!dangMo && !than.isConnected && doi && sauKhi && vung.isConnected) sauKhi();
+  }
+  const hang = x => {
+    const chuong = icon('chuong');
+    if (tin.daDoc.has(x.id)) chuong.style.opacity = '.45';
+    return dong({
+      tieu: x.tieu_de, phu: [x.dot_ma, ngay(x.dang_luc), x.ghim ? 'Đã ghim' : null].filter(Boolean).join(' · '),
+      truoc: chuong, onclick: async () => {
+        dangMo++;
+        try {
+          await tin.mo(x, () => { chuong.style.opacity = '.45'; doi = true; });
+        } finally { dangMo--; capNhat(); }
+      }
+    });
+  };
+  dat(than, ds.length ? nhom(null, ds.map(hang)) : rong('Chưa có thông báo nào.'));
+  moSheet({ tieuDe: 'Thông báo', noiDung: than, khiDong: capNhat });
 }
 
 /* ---------- Khóa học: thông tin, lịch, phiếu, vé điểm danh của một khóa ---------- */
@@ -531,12 +572,13 @@ async function manHVKhoaHoc(vung, id) {
   const moKhoa = d.trang_thai === 'mo';
   const lai = () => manHVKhoaHoc(vung, id);
   const nay = Date.now() + (S.lech || 0);
-  const [buoi, tbs, phieuDs] = await Promise.all([
+  const [buoi, [tbs, doc], phieuDs] = await Promise.all([
     S.db.dsBuoiDot(d.id).catch(() => []),
-    S.db.thongBaoDot(d.id).catch(() => []),
+    S.db.thongBaoVaDoc(S.toi.id, d.id).catch(() => [[], []]),
     S.db.dsPhieuDot(d.id).catch(() => [])
   ]);
-  if (location.hash !== vet) return;   // học viên đã sang trang khác trong lúc tải
+  if (!vung.isConnected || location.hash !== vet) return;
+  const tin = tinHocVien(doc);
   const sap = buoi.filter(b => new Date(b.bat_dau).getTime() >= nay - 12 * 3600e3);
   const qua = buoi.filter(b => new Date(b.bat_dau).getTime() < nay - 12 * 3600e3).reverse();
   // Phiếu của tôi: đã gửi, hoặc đang mở và (không gắn phần hoặc đã dự buổi của phần đó). Ẩn phiếu đang tắt như P3 trước ngày bật.
@@ -623,8 +665,8 @@ async function manHVKhoaHoc(vung, id) {
 
       // shortcut: Thông tin khóa học = mọi thông báo ghim của đợt; đổi sang hàm máy chủ thong_tin_dot khi cần nội dung có cấu trúc riêng.
       nhom('Thông tin khóa học',
-        tbs.filter(x => x.ghim).map(x => dong({ tieu: x.tieu_de, truoc: icon('ghim'), onclick: () => moThongBao(x) })),
-        dong({ tieu: 'Tất cả thông báo', truoc: icon('chuong'), onclick: () => moThongBaoHV() }),
+        tbs.filter(x => x.ghim).map(x => dong({ tieu: x.tieu_de, truoc: icon('ghim'), onclick: () => tin.mo(x) })),
+        dong({ tieu: 'Tất cả thông báo', truoc: icon('chuong'), onclick: e => moThongBaoHV(vung, e.currentTarget, null, tin) }),
         moKhoa ? dong({ tieu: 'Nhóm Zalo của lớp', truoc: icon('nguoi'), onclick: () => moZalo(d) }) : null,
         d.trang_thai !== 'soan' ? dong({ tieu: 'Gửi thắc mắc, phản hồi', phu: 'Gửi cho Ban tổ chức khóa này', truoc: icon('don'), onclick: () => guiYeuCau(d.id) }) : null,
         d.trang_thai !== 'soan' ? dong({ tieu: 'Thắc mắc của bạn', phu: 'Xem câu trả lời của Ban tổ chức', truoc: icon('chuong'), onclick: () => moThacMac(d) }) : null),
@@ -649,11 +691,11 @@ async function manHVKhoaHoc(vung, id) {
 async function manHVTaiLieu(vung, loc) {
   const dot = (S.toi.dot || []).filter(d => !loc || d.id === loc);
   if (!dot.length) return dat(vung, h('h1', { class: 'tieu-de-lon' }, 'Tài liệu'), rong('Bạn chưa có đợt tập huấn nào.'));
-  const theoDot = [];
-  for (const d of dot) {
+  const theoDot = await taiTheoDot(vung, dot, async d => {
     const [tl, ck] = await Promise.all([S.db.dsTaiLieuDot(d.id).catch(() => []), S.db.dsChecklistDot(d.id).catch(() => [])]);
-    theoDot.push({ d, tl, ck });
-  }
+    return { d, tl, ck };
+  });
+  if (!vung.isConnected) return;
   const hien = theoDot.filter(({ d, tl, ck }) => tl.length || ck.length || d.trang_thai === 'mo');
   trongKhoa(vung, loc,
     h('h1', { class: 'tieu-de-lon' }, 'Tài liệu'),

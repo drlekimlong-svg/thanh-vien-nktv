@@ -13,6 +13,20 @@
 //   Brevo:   BREVO_API_KEY                         (dự phòng)
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+function baoLoi(buoc: string, loi: { code?: string }) {
+  const ma = String(loi.code ?? "");
+  console.error("gui-thu", buoc, /^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(ma) ? ma : "khac");
+}
+
+// Phản hồi tự do của dịch vụ thư có thể lặp lại người nhận hoặc nội dung thư.
+function loiGui(ten: string, status: number, code: unknown) {
+  const ma = String(code ?? "");
+  const kyHieu = /^(?:[a-z]{2,8}-\d{2,6}|[0-9]{2,6}|invalid_parameter|unauthorized|missing_parameter|duplicate_parameter|not_enough_credits|too_many_requests)$/i.test(ma) ? " · " + ma : "";
+  const lyDo = status === 429 ? "Đã chạm giới hạn gửi" : [401, 403].includes(status) ? "Kiểm tra quyền gửi" :
+    status >= 500 ? "Dịch vụ thư tạm lỗi" : "Dịch vụ chưa xác nhận gửi thư";
+  return { ok: false, loi: `${lyDo} (${ten} · ${status}${kyHieu})` };
+}
+
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -171,18 +185,13 @@ async function guiMot(
       // Mailjet trả 200 cả khi một thư trong lô hỏng, nên phải đọc Status của từng thư.
       const m0 = j?.Messages?.[0];
       if (r.ok && m0?.Status === "success") return { ok: true };
-      const tu = (m0?.Errors ?? [])
-        // deno-lint-ignore no-explicit-any
-        .map((e: any) => String(e?.ErrorMessage ?? e?.ErrorCode ?? "")).filter(Boolean).join("; ");
-      const loi = tu || String(j?.ErrorMessage ?? "") || t.slice(0, 300);
-      return { ok: false, loi: `${r.status} · ${loi}`.slice(0, 300) };
+      return loiGui(dv.ten, r.status, m0?.Errors?.[0]?.ErrorCode ?? j?.ErrorCode);
     }
 
     if (r.ok) return { ok: true };
-    const loi = String(j?.message ?? j?.code ?? "") || t.slice(0, 300);
-    return { ok: false, loi: `${r.status} · ${loi}`.slice(0, 300) };
-  } catch (e) {
-    return { ok: false, loi: String((e as Error)?.message ?? e).slice(0, 200) };
+    return loiGui(dv.ten, r.status, j?.code);
+  } catch {
+    return { ok: false, loi: "Không kết nối được dịch vụ thư. Kiểm tra trạng thái trước khi gửi lại." };
   }
 }
 
@@ -230,7 +239,7 @@ Deno.serve(async (req) => {
   const dotId = viec === "ma_kich_hoat" ? String(body.dot_id ?? "") : null;
   if (viec === "ma_kich_hoat" && !dotId) return tra({ ok: false, loi: "Thiếu đợt" }, 400);
   const { data: quyen, error: eQ } = await nguoiDung.rpc("kiem_quyen_gui_thu", { p_dot: dotId });
-  if (eQ) { console.error(eQ); return tra({ ok: false, loi: "Máy chủ đang lỗi. Thử lại sau." }, 500); }
+  if (eQ) { baoLoi("kiem_quyen", eQ); return tra({ ok: false, loi: "Máy chủ đang lỗi. Thử lại sau." }, 500); }
   if (!quyen || !quyen.toi) return tra({ ok: false, loi: "Chưa đăng nhập." }, 401);
   if (!quyen.duoc_gui) {
     return tra({ ok: false, loi: dotId ? "Chỉ trưởng ban, thư ký của đợt và quản trị được gửi thư." : "Chỉ quản trị làm được việc này." }, 403);
@@ -285,7 +294,7 @@ Deno.serve(async (req) => {
 
   // Địa chỉ nhận lấy từ cơ sở dữ liệu, không lấy từ trình duyệt.
   const { data: ds, error: eN } = await quanTri.rpc("nguoi_nhan_thu", { p_dot: dotId, p_ids: xin.map((x) => x.id) });
-  if (eN) { console.error(eN); return tra({ ok: false, loi: "Máy chủ đang lỗi. Thử lại sau." }, 500); }
+  if (eN) { baoLoi("nguoi_nhan", eN); return tra({ ok: false, loi: "Máy chủ đang lỗi. Thử lại sau." }, 500); }
   const theoId = new Map<string, Nguoi>(((ds ?? []) as Nguoi[]).map((n) => [n.id, n]));
   const tenDot = String(quyen.ten_dot ?? "Lớp tập huấn");
 
@@ -309,7 +318,7 @@ Deno.serve(async (req) => {
     p_dot: dotId, p_nguoi: quyen.toi,
     p: ketQua.map((r) => ({ id: r.id, email: r.email, ok: r.ok, loi: r.loi ?? "", loai: "ma_kich_hoat" })),
   });
-  if (eG) console.error(eG);   // gửi rồi thì vẫn báo cho người dùng, chỉ nhật ký là thiếu
+  if (eG) baoLoi("ghi_ket_qua", eG);   // gửi rồi thì vẫn báo cho người dùng, chỉ nhật ký là thiếu
 
   return tra({
     ok: true,

@@ -57,21 +57,76 @@ export function moBai(b, tt = trangThaiBai(b)) {
 
 export async function manLamBai(vung, baiId) {
   const d = await S.db.batDauBai(baiId);
+  if (!vung.isConnected) return;
   const lech = new Date(d.bay_gio).getTime() - Date.now();
   const han = new Date(d.han_luc).getTime();
-  let traLoi = {};
-  try { traLoi = JSON.parse(localStorage.getItem(khoaNhap(d.lam_id))) || {}; } catch (_) {}
-  traLoi = Object.assign({}, d.tra_loi, traLoi);
+  // So sánh từng câu với lần đồng bộ gần nhất. Nháp cũ chỉ có đáp án, không có bản gốc.
+  const khoa = khoaNhap(d.lam_id);
+  let daLuu = { ...d.tra_loi }, chuNhap = null, nhap = null;
+  try { chuNhap = localStorage.getItem(khoa); nhap = JSON.parse(chuNhap); } catch (_) {}
+  const traLoi = { ...daLuu }, khac = {}, ghiChu = new Map();
+  const coGoc = nhap?.v === 2 && nhap.goc && nhap.traLoi;
+  for (const { id, lua_chon } of d.cau) {
+    const tranhChap = coGoc && nhap.khac?.[id] !== undefined;
+    const i = coGoc ? (tranhChap ? nhap.khac[id] : nhap.traLoi[id]) : nhap?.[id];
+    if (!Number.isInteger(i) || i < 0 || i >= lua_chon.length || i === daLuu[id]) continue;
+    if (coGoc && !tranhChap) {
+      if (i === nhap.goc[id]) continue; // Chỉ máy chủ thay đổi.
+      if (daLuu[id] === nhap.goc[id]) { traLoi[id] = i; continue; }
+    }
+    khac[id] = i; // Không rõ bản nào mới hơn. Để người làm bài chọn ngay tại câu.
+  }
+  const chuaLuu = () => d.cau.some(c => traLoi[c.id] !== daLuu[c.id]);
 
   const dongHo = h('div', { class: 'dong-ho' }, '');
   const vach = h('i', { style: 'transform:scaleX(0)' });
   const demDaLam = () => d.cau.filter(c => traLoi[c.id] !== undefined).length;
-  const capNhatTien = () => { vach.style.transform = `scaleX(${demDaLam() / d.cau.length})`; nutGui.textContent = `Gửi bài (${demDaLam()}/${d.cau.length})`; };
+  const capNhatTien = () => {
+    const n = demDaLam();
+    vach.style.transform = `scaleX(${n / d.cau.length})`; nutGui.textContent = `Gửi bài (${n}/${d.cau.length})`;
+  };
 
-  let henLuu = 0, daGui = false;
-  const luuMay = () => { try { localStorage.setItem(khoaNhap(d.lam_id), JSON.stringify(traLoi)); } catch (_) {} };
-  const luuNgay = () => S.db.luuTamBai(d.lam_id, traLoi).catch(() => {});
+  let henLuu = 0, daGui = false, daRoi = false, hen = 0, choThu = 1000;
+  let dangLuu = false, luuTiep = false;
+  const luuMay = (daNop = false) => {
+    try {
+      // Phản hồi trễ không được dọn nháp do một lượt mở bài khác vừa sửa.
+      if (localStorage.getItem(khoa) !== chuNhap) return;
+      if (daNop || (!dangLuu && !chuaLuu() && !Object.keys(khac).length)) {
+        if (chuNhap !== null) localStorage.removeItem(khoa);
+        chuNhap = null;
+      } else {
+        const moi = JSON.stringify({ v: 2, goc: daLuu, traLoi, khac });
+        if (moi !== chuNhap) localStorage.setItem(khoa, moi);
+        chuNhap = moi;
+      }
+    } catch (_) {}
+  };
+  // Giữ bản nháp ngay trên máy. Mỗi lần chỉ ghi một bản lên máy chủ để bản cũ không về sau bản mới.
+  const luuNgay = async () => {
+    clearTimeout(henLuu);
+    if (daGui) return;
+    if (dangLuu) { luuTiep = true; return; }
+    if (!chuaLuu()) return;
+    const ban = { ...traLoi };
+    dangLuu = true;
+    try { await S.db.luuTamBai(d.lam_id, ban); daLuu = ban; }
+    catch (_) {} // Còn bản nháp trên máy; thử lại khi có mạng, khi chọn tiếp hoặc khi rời bài.
+    finally {
+      dangLuu = false;
+      if (!daGui && daLuu === ban) luuMay(); // Giữ các lựa chọn phát sinh trong lúc chờ phản hồi.
+      if (luuTiep) { luuTiep = false; luuNgay(); }
+    }
+  };
   const chon = (c, i, nhomNut) => {
+    if (daGui || daRoi) return;
+    if (khac[c.id] !== undefined) {
+      delete khac[c.id];
+      ghiChu.get(c.id).remove();
+      capNhatCanhBao();
+      if (traLoi[c.id] === i) luuMay();
+    }
+    if (traLoi[c.id] === i) { rungThanhCong(); return; }
     traLoi[c.id] = i;
     nhomNut.forEach((n, j) => n.setAttribute('aria-pressed', j === i ? 'true' : 'false'));
     rungThanhCong();
@@ -80,53 +135,92 @@ export async function manLamBai(vung, baiId) {
   };
 
   const gui = async () => {
-    if (daGui) return;
-    daGui = true; clearInterval(hen); clearTimeout(henLuu);
-    const kq = await thu(() => S.db.guiBai(d.lam_id, traLoi));
-    if (!kq) { daGui = false; hen = setInterval(chay, 1000); return; }
-    try { localStorage.removeItem(khoaNhap(d.lam_id)); } catch (_) {}
-    location.hash = 'post-test/ket-qua/' + baiId;
+    if (daGui || daRoi) return;
+    daGui = true; clearTimeout(hen); clearTimeout(henLuu);
+    const kq = await thu(() => S.db.guiBai(d.lam_id, { ...traLoi }));
+    if (!kq) {
+      daGui = false;
+      if (daRoi || choThu === 1000) luuNgay();
+      if (!daRoi) {
+        hen = setTimeout(chay, choThu);
+        if (Date.now() + lech >= han) choThu = Math.min(15000, choThu * 2);
+      }
+      return;
+    }
+    luuMay(true);
+    if (!daRoi) location.hash = 'post-test/ket-qua/' + baiId;
   };
   const nutGui = h('button', {
     class: 'nut day', type: 'button',
     onclick: async () => {
       const thieu = d.cau.length - demDaLam();
-      const ok = await xacNhan({ tieuDe: 'Gửi bài?', chu: thieu ? `Còn ${thieu} câu chưa chọn. Sau khi gửi không sửa được nữa.` : 'Sau khi gửi không sửa được nữa.', nut: 'Gửi bài' });
+      const soKhac = Object.keys(khac).length;
+      const chu = (thieu ? `Còn ${thieu} câu chưa chọn. ` : '') +
+        (soKhac ? `Có ${soKhac} câu khác bản nháp trên máy. Bài sẽ gửi theo lựa chọn đang hiển thị. ` : '') +
+        'Sau khi gửi không sửa được nữa.';
+      const ok = await xacNhan({ tieuDe: 'Gửi bài?', chu, nut: 'Gửi bài' });
       if (ok) gui();
     }
   }, 'Gửi bài');
 
   const chay = () => {
+    clearTimeout(hen);
+    if (daGui || daRoi) return;
     const con = Math.max(0, han - (Date.now() + lech));
     const s = Math.ceil(con / 1000);
     dongHo.textContent = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
     dongHo.classList.toggle('gap', s <= 60);
     if (con <= 0) { rungLoi(); toast('Hết giờ. Đang gửi bài.'); gui(); }
+    // Ẩn tab vẫn hẹn đúng hạn tự gửi, không vẽ lại đồng hồ mỗi giây.
+    else hen = setTimeout(chay, document.hidden ? con : Math.min(con, 1000));
   };
-  let hen = setInterval(chay, 1000);
-  khiRoi(() => { clearInterval(hen); clearTimeout(henLuu); if (!daGui) luuNgay(); });
-  const khiAn = () => { if (document.hidden && !daGui) luuNgay(); };
+  const khiAn = () => { if (document.hidden) luuNgay(); chay(); };
+  const coMang = () => { chay(); luuNgay(); };
   document.addEventListener('visibilitychange', khiAn);
-  khiRoi(() => document.removeEventListener('visibilitychange', khiAn));
+  window.addEventListener('pagehide', luuNgay);
+  window.addEventListener('online', coMang);
+  khiRoi(() => {
+    daRoi = true; clearTimeout(hen); luuNgay();
+    document.removeEventListener('visibilitychange', khiAn);
+    window.removeEventListener('pagehide', luuNgay);
+    window.removeEventListener('online', coMang);
+  });
 
+  const canhBao = h('div', { class: 'bang-tin xanh', role: 'status' });
+  function capNhatCanhBao() {
+    const so = d.cau.flatMap((c, n) => khac[c.id] !== undefined ? [n + 1] : []);
+    canhBao.hidden = !so.length;
+    canhBao.textContent = so.length ? 'Bản nháp trên máy khác bản đã lưu ở câu ' + so.join(', ') +
+      '. Chạm vào đáp án muốn giữ ở từng câu. Nếu không đổi, bài sẽ gửi theo lựa chọn đang hiển thị.' : '';
+  }
+  capNhatCanhBao();
   let phanCu = null;
   vung.className = 'noi-dung';
   dat(vung,
     h('div', { class: 'lam-bai-dau' }, dongHo, h('div', { class: 'tien-do' }, vach)),
     h('h1', { style: 'font-size:1.375rem;font-weight:700;letter-spacing:-0.018em;line-height:1.2;margin:4px 0 18px' }, d.tieu_de),
     d.mo_ta ? h('p', { class: 'mo-ta-bai' }, d.mo_ta) : null,
+    canhBao,
     d.cau.map((c, n) => {
       const hienPhan = c.phan && c.phan !== phanCu; phanCu = c.phan;
       const nutChon = [];
+      if (khac[c.id] !== undefined) {
+        const daChon = CHU[daLuu[c.id]];
+        ghiChu.set(c.id, h('p', { class: 'bang-tin xanh' },
+          (daChon ? 'Máy chủ đã lưu ' + daChon + '.' : 'Máy chủ chưa có đáp án.') +
+          ' Bản nháp trên máy chọn ' + CHU[khac[c.id]] + '.'));
+      }
       c.lua_chon.forEach((t, i) => nutChon.push(h('button', {
         class: 'lua-chon', type: 'button', 'aria-pressed': traLoi[c.id] === i ? 'true' : 'false', onclick: () => chon(c, i, nutChon)
       }, h('span', { class: 'chu' }, CHU[i]), h('span', null, t))));
       return h('section', { class: 'cau' }, hienPhan ? h('div', { class: 'phan' }, c.phan) : null,
-        h('p', { class: 'de' }, h('b', null, `Câu ${n + 1}. `), c.noi_dung), c.hinh ? hinhCau(c.hinh, `Hình câu ${n + 1}`) : null, nutChon);
+        h('p', { class: 'de' }, h('b', null, `Câu ${n + 1}. `), c.noi_dung), c.hinh ? hinhCau(c.hinh, `Hình câu ${n + 1}`) : null, ghiChu.get(c.id), nutChon);
     }),
     nutGui,
     h('p', { class: 'chu-nho giua-chu', style: 'margin-top:12px' }, 'Bài được lưu tự động sau mỗi lần chọn. Hết giờ, bài tự gửi.'));
   capNhatTien(); chay();
+  if (chuNhap !== null && !daGui) luuMay();
+  if (chuaLuu()) luuNgay(); // Chỉ khôi phục tự động khi bản gốc của câu vẫn khớp.
 }
 
 export async function manKetQua(vung, baiId) {
