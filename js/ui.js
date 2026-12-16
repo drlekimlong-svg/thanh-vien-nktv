@@ -27,6 +27,8 @@ function chen(el, con) {
 export function dat(el, ...con) { el.replaceChildren(); chen(el, con); return el; }
 
 const SVG = {
+  tim: '<g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7.3"/><path d="m16 16 5 5"/></g>',
+  chuong_nho: '<path d="M18 9a6 6 0 0 0-12 0c0 4-2 5-2 7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1c0-2-2-3-2-7Zm-8 11a2.5 2.5 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>',
   hom_nay: '<path d="M12 3.5 3.8 10v9.2c0 .7.6 1.3 1.3 1.3H9v-6h6v6h3.9c.7 0 1.3-.6 1.3-1.3V10z" fill="currentColor"/>',
   lich: '<path d="M7 2.8v2.4M17 2.8v2.4" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M5.4 4.4h13.2A2.4 2.4 0 0 1 21 6.8v11.8a2.4 2.4 0 0 1-2.4 2.4H5.4A2.4 2.4 0 0 1 3 18.6V6.8a2.4 2.4 0 0 1 2.4-2.4Zm-.6 5.2v9c0 .3.3.6.6.6h13.2c.3 0 .6-.3.6-.6v-9z" fill="currentColor"/><path d="M7 12.4h3v2.8H7zM14 12.4h3v2.8h-3z" fill="currentColor"/>',
   test: '<path d="M6.4 2.8h8.2L20 8.2v10.6a2.4 2.4 0 0 1-2.4 2.4H6.4A2.4 2.4 0 0 1 4 18.8V5.2a2.4 2.4 0 0 1 2.4-2.4Z" fill="currentColor"/><path d="m8 14 2.4 2.4L16 11" stroke="var(--tab-nen, #fff)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>',
@@ -99,13 +101,20 @@ const cao_su = (qua, kt, c = 0.55) => (qua * kt * c) / (kt + c * Math.abs(qua));
 /* ---------- Sheet: kéo theo tay, thả theo đà, trở về đúng đường đã lên ---------- */
 const dangMo = [];
 export function moSheet({ tieuDe, noiDung, trai, phai, khiDong }) {
+  const truoc = document.activeElement;
+  const nen = dangMo.at(-1)?.el || $('#app');
   const lop = $('#lop-sheet'), rongLon = matchMedia('(min-width: 900px)').matches;
   const man = h('div', { class: 'man-sheet' });
   const than = h('div', { class: 'sheet-than' });
   const nutDong = h('button', { class: 'nut-chu', type: 'button', onclick: () => dong() }, 'Đóng');
   const dau = h('div', { class: 'sheet-dau' }, h('div', { class: 'sheet-hang' },
     h('div', { class: 'khoang' }, trai || nutDong), h('h2', null, tieuDe || ''), h('div', { class: 'khoang', style: 'text-align:right' }, phai || null)));
-  const el = h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': tieuDe || 'Chi tiết' }, dau, than);
+  const el = h('div', { class: 'sheet', tabindex: '-1', role: 'dialog', 'aria-modal': 'true', 'aria-label': tieuDe || 'Chi tiết' }, dau, than);
+  if (dangMo.length) {
+    // Màn che thứ hai phải nằm trên hộp thứ nhất.
+    man.style.zIndex = Number(getComputedStyle(nen).zIndex) + 1;
+    el.style.zIndex = Number(man.style.zIndex) + 1;
+  }
   if (typeof noiDung === 'function') noiDung(than, () => dong()); else if (noiDung) dat(than, noiDung);
   lop.append(man, el);
 
@@ -123,12 +132,22 @@ export function moSheet({ tieuDe, noiDung, trai, phai, khiDong }) {
     anim = loXo({ tu: y, den, vanToc, giamChan, phanHoi: 0.3, moiKhung: ve, xong });
   };
   ve(cao);
-  requestAnimationFrame(() => { cao = el.getBoundingClientRect().height; ve(cao); toi(0, 0, 1); });
+  requestAnimationFrame(() => {
+    if (daDong) return;
+    cao = el.getBoundingClientRect().height; ve(cao); toi(0, 0, 1);
+  });
 
   const dong = (vanToc = 0) => {
     if (daDong) return; daDong = true;
     const i = dangMo.indexOf(api); if (i >= 0) dangMo.splice(i, 1);
     man.style.pointerEvents = 'none';
+    el.inert = true;
+    const hien = dangMo.at(-1)?.el || $('#app');
+    hien.inert = false;
+    if (i === dangMo.length) {
+      const dich = truoc?.isConnected && hien.contains(truoc) ? truoc : (hien === $('#app') ? $('#vung') || hien : hien);
+      dich.focus({ preventScroll: true });
+    }
     toi(cao + 24, vanToc, 1, () => { man.remove(); el.remove(); if (khiDong) khiDong(); });
   };
   man.addEventListener('pointerdown', () => dong());
@@ -173,6 +192,19 @@ export function moSheet({ tieuDe, noiDung, trai, phai, khiDong }) {
   }
   const api = { dong, than, el };
   dangMo.push(api);
+  // Giữ bàn phím trong hộp thoại trên cùng, kể cả khi mở hộp xác nhận thứ hai.
+  nen.inert = true;
+  el.focus({ preventScroll: true });
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || dangMo.at(-1) !== api) return;
+    const ds = [...el.querySelectorAll('a[href],button,input,select,textarea,[tabindex]')]
+      .filter(n => n.tabIndex >= 0 && !n.disabled && n.getClientRects().length && !n.closest('[inert]'));
+    const dau = ds[0] || el, cuoi = ds.at(-1) || el;
+    if (e.target === el || e.target === (e.shiftKey ? dau : cuoi)) {
+      e.preventDefault();
+      (e.shiftKey ? cuoi : dau).focus();
+    }
+  });
   return api;
 }
 export function dongHetSheet() { dangMo.slice().forEach(s => s.dong()); }
@@ -260,6 +292,25 @@ export const chuNhatToi = () => {
 export const soVN = (x, c = 2) => x === null || x === undefined ? '–' : Number(x).toLocaleString('vi-VN', { maximumFractionDigits: c });
 /** Bỏ dấu và viết thường, để tìm kiếm và dò tên cột không phụ thuộc cách gõ dấu. */
 export const boDau = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+
+/** Tìm tại chỗ trên các mục đã tải. Giữ tiêu điểm ở ô khi xóa hoặc bấm Escape. */
+export function oTimNhanh(nhan, goiY, khiTim) {
+  const o = h('input', { type: 'search', placeholder: goiY, 'aria-label': nhan, autocomplete: 'off', spellcheck: 'false' });
+  const xoa = h('button', { type: 'button', 'aria-label': 'Xóa từ khóa', hidden: true }, 'Xóa');
+  const ketQua = h('p', { role: 'status' });
+  const loc = () => {
+    xoa.hidden = !o.value;
+    ketQua.textContent = khiTim(o.value) || '';
+  };
+  const boLoc = () => { o.value = ''; loc(); o.focus(); };
+  o.addEventListener('input', loc);
+  o.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && o.value && !e.isComposing) { e.preventDefault(); boLoc(); }
+  });
+  xoa.addEventListener('click', boLoc);
+  return h('div', { class: 'tim-cong-cu', role: 'search', 'aria-label': nhan },
+    h('div', { class: 'khung-tim' }, h('label', null, h('span', null, bieuTuong('tim')), o), xoa), ketQua);
+}
 export const dinhDangTen = (s) => s;
 
 export const NHA = {

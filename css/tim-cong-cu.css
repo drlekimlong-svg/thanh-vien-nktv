@@ -1,0 +1,30 @@
+/* Dùng cùng biến màu với phần còn lại của app, kể cả chế độ tối và các mùa lễ. */
+.tim-cong-cu { min-width: 0; margin-bottom: 20px; }
+.tim-cong-cu .khung-tim {
+  display: flex; align-items: center; padding-right: 4px;
+  border-radius: 14px; background: var(--be-mat); box-shadow: var(--bong);
+}
+.tim-cong-cu .khung-tim:focus-within { outline: 2px solid var(--chinh); }
+.tim-cong-cu label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding-left: 14px; cursor: text; }
+.tim-cong-cu span { display: flex; color: var(--chu-2); }
+.tim-cong-cu svg { width: 20px; height: 20px; }
+.tim-cong-cu input {
+  flex: 1; min-width: 0; min-height: 48px; padding: 0; border: 0; background: none;
+  appearance: none; outline: none; font-size: 1rem; color: var(--chu);
+}
+.tim-cong-cu input::placeholder { color: var(--chu-2); opacity: 1; }
+.tim-cong-cu input::-webkit-search-cancel-button { display: none; }
+.tim-cong-cu button {
+  min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; background: none;
+  color: var(--chinh); font-size: .875rem; font-weight: 600; cursor: pointer;
+}
+.tim-cong-cu button:focus-visible { outline: 2px solid var(--chinh); outline-offset: -3px; }
+.tim-cong-cu button:hover, .tim-cong-cu button:active { background: var(--chinh-nhat); }
+.tim-cong-cu p:not(:empty) { margin: 12px 0 0 4px; font-size: .875rem; color: var(--chu-2); }
+
+/* Xếp nhóm theo chiều dọc để nhóm ngắn bên cạnh nhóm dài không đẩy kết quả xuống xa. */
+@media (min-width: 1100px) {
+  .noi-dung.hai-cot { display: block; column-count: 2; }
+  .noi-dung.hai-cot > :not(.khoi-cot) { column-span: all; }
+  .noi-dung.hai-cot > .khoi-cot { break-inside: avoid; padding: 1px; }
+}

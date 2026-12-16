@@ -2,14 +2,14 @@
 import { S, donDep } from './state.js';
 import { $, h, dat, dong, bieuTuong, oNhap, ngay, NHA, moTaTV, datKhoiTV, dangTai, dongHetSheet, anhDaiDien, bannerCLB, phienBan } from './ui.js';
 import { api, chuanMa } from './api.js';
-import { manHomNay } from './v-homnay.js';
+import { manHomNay, moMaCuaToi } from './v-homnay.js';
 import { manLich } from './v-lich.js';
 import { manSoanLich, manKhoLich } from './v-soanlich.js';
 import { manDiemNhom } from './v-diemnhom.js';
 import { manPostTest, manLamBai, manKetQua } from './v-test.js';
 import { manHoSo } from './v-hoso.js';
 import { tuyenQuanLy, thanhNho } from './v-quanly.js';
-import { manCongCu, manGoiNgauNhien, coCongCu } from './v-congcu.js';
+import { manCongCu, manGoiNgauNhien, coCongCu, khoiTaoTimCongCu } from './v-congcu.js';
 import { manTuyenQuan } from './v-tuyenquan.js';
 import { tuyenTapHuan } from './v-dot.js';
 import { tuyenHocVien } from './v-hocvien.js';
@@ -62,9 +62,11 @@ async function tuyen() {
       t.id === 'quan-ly' && S.soCho ? h('span', { class: 'cham' }, S.soCho) : null)));
   // Thanh logo chỉ ở trang gốc của mỗi tab; Hôm nay đã có dải xanh riêng, trang con có thanh quay lại.
   goc.dataset.dauApp = !con.length && tab !== 'lich-tuan' && !(tab === 'hom-nay' && !laHocVien()) ? 'co' : '';
-  const vung = $('#vung');
-  vung.className = 'noi-dung';
-  dat(vung, dangTai());
+  // Mỗi lần chuyển trang có vùng vẽ riêng. Kết quả đến muộn không ghi đè tab mới.
+  const vung = h('main', { id: 'vung', class: 'noi-dung', tabindex: '-1', 'aria-busy': 'true' }, dangTai());
+  $('#vung').replaceWith(vung);
+  const muc = $('#khung-tab [aria-current] .ten-tab');
+  document.title = muc ? muc.textContent + ' · Thành viên NKTV' : 'Thành viên NKTV';
   window.scrollTo(0, 0);
   try {
     if (laHocVien()) await tuyenHocVien(vung, tab, con);
@@ -95,12 +97,23 @@ async function tuyen() {
       if (con[0] === 'du-lieu') await manQlDuLieu(vung, thanhNho);
       else if (con[0] === 'goi') await manGoiNgauNhien(vung, con[1]);
       else if (con[0] === 'sao-24') await (await import('./lich-24-o.js')).manBangSao(vung);
-      else if (con.length) await tuyenQuanLy(vung, con); else { await manCongCu(vung); xepHaiCot(vung); }
+      else if (con.length) await tuyenQuanLy(vung, con);
+      else {
+        await manCongCu(vung);
+        xepHaiCot(vung);
+        khoiTaoTimCongCu(vung);
+      }
     }
     else await manHomNay(vung);
   } catch (e) {
     console.error(e);
-    dat(vung, h('div', { class: 'rong-chu' }, e.message || 'Không tải được dữ liệu.', h('div', { style: 'margin-top:14px' }, h('button', { class: 'nut phu nho', type: 'button', onclick: tuyen }, 'Thử lại'))));
+    dat(vung, h('div', { class: 'rong-chu', role: 'alert' }, e.message || 'Không tải được dữ liệu.',
+      h('div', { class: 'hang-nut', style: 'margin-top:14px' },
+        tab === 'hom-nay' && !laHocVien() ? h('button', { class: 'nut', type: 'button', onclick: moMaCuaToi }, bieuTuong('qr'), 'Mở mã điểm danh') : null,
+        h('button', { class: 'nut phu', type: 'button', onclick: tuyen }, 'Thử lại'))));
+  } finally {
+    vung.removeAttribute('aria-busy');
+    if (vung.isConnected && document.activeElement === document.body) vung.focus({ preventScroll: true });
   }
 }
 
@@ -241,36 +254,39 @@ async function manChungNhan(ma) {
 
 // han: số ngày mã kích hoạt còn dùng được (0002/0009: thành viên 30 ngày; 0013/0017: học viên 90 ngày).
 const CUA = {
-  thanh_vien: { ten: 'Thành viên CLB', phu: 'Mã NKTV-… do Ban nhân sự cấp', icon: 'nguoi', mau: 'NKTV-001', ai: 'Ban nhân sự', han: 30 },
-  hoc_vien: { ten: 'Học viên tập huấn', phu: 'Mã HV… do Ban tổ chức đợt cấp', icon: 'ho_so', mau: 'HV00001', ai: 'Ban tổ chức đợt', han: 90 }
+  thanh_vien: { ten: 'Thành viên CLB', phu: 'Mã bắt đầu bằng NKTV', icon: 'nguoi', mau: 'NKTV-001', ai: 'Ban nhân sự', han: 30 },
+  hoc_vien: { ten: 'Học viên tập huấn', phu: 'Mã bắt đầu bằng HV', icon: 'ho_so', mau: 'HV00001', ai: 'Ban tổ chức đợt', han: 90 }
 };
 
 const lienKetDuLieu = () => location.pathname + '?du-lieu' + (S.demo ? '&demo=' + (q.get('demo') || '') : '');
-const khungNgoai = (...con) => {
+const khungNgoai = ({ tieuDe, phu, lui, vai, nhap }, ...con) => {
   nenSang(true);
-  dat(goc, h('div', { class: 'man-ngoai man-dang-nhap' },
-    // Tranh tập thể bản không chữ (anh Long gửi 22/11/2026); tên CLB và câu chuyện trung tâm là chữ thật bên dưới.
-    bannerCLB('banner-ngoai'),
-    h('div', { class: 'kicker giua-chu' }, 'App thành viên'),
-    h('h1', { class: 'ten-clb' }, 'CLB Ngoại khoa', h('br'), 'Trưng Vương'),
-    h('p', { class: 'khau-hieu' }, 'Đón Nhận – Trưởng thành – Trao lại'),
-    h('div', { class: 'gach-ngan giua' }),
-    ...con,
-    // Lối vào thông báo xử lý dữ liệu cá nhân, mở được khi chưa đăng nhập (migration 0020).
-    h('a', { class: 'chan-du-lieu', href: lienKetDuLieu() },
-      h('span', { class: 'hang' }, 'Dữ liệu cá nhân của bạn ›'),
-      h('small', null, 'CLB thu gì, lưu ở đâu, bạn có quyền gì · phiên bản ' + PHIEN_BAN)),
-    h('p', { class: 'phien-ngoai' }, phienBan())));
+  const tieu = h('h2', { id: 'tieu-de-dn', tabindex: '-1' }, tieuDe);
+  const dangChon = !!$('.man-dang-nhap');
+  dat(goc, h('main', { class: 'man-ngoai man-dang-nhap' + (nhap ? ' dang-nhap-ma' : '') },
+    h('header', { class: 'nhan-dien-dn' },
+      bannerCLB('banner-ngoai'),
+      h('h1', { class: 'ten-clb' }, 'CLB Ngoại Khoa ', h('br'), 'Trưng Vương'),
+      h('p', { class: 'khau-hieu' }, 'Đón Nhận – Trưởng thành – Trao lại'),
+      h('div', { class: 'gach-ngan giua', 'aria-hidden': 'true' })),
+    h('section', { class: 'khung-dn', 'aria-labelledby': 'tieu-de-dn' },
+      h('div', { class: 'dau-dn' },
+        lui ? h('button', { class: 'nut-chu lui-dn', type: 'button', onclick: lui }, h('span', { 'aria-hidden': 'true' }, '‹'), 'Quay lại') : null,
+        h('span', { class: 'kicker' }, vai || 'App thành viên')),
+      tieu,
+      phu ? h('p', { class: 'goi-y-dn' }, phu) : null,
+      ...con,
+      h('a', { class: 'chan-du-lieu', href: lienKetDuLieu() },
+        bieuTuong('khien'), h('span', { class: 'hang' }, 'Dữ liệu cá nhân của bạn'),
+        h('small', null, 'CLB thu thập gì và bạn có quyền gì? · v' + PHIEN_BAN)),
+      h('p', { class: 'phien-ngoai' }, phienBan()))));
+  window.scrollTo(0, 0);
+  if (dangChon && !nhap) tieu.focus({ preventScroll: true });
 };
-const oLoi = (chu) => { const d = h('div', { class: 'loi-o', style: 'padding:0 16px 14px' }, chu || ''); d.hidden = !chu; return d; };
-const hoi = (chu) => h('p', { class: 'chu-nho giua-chu', style: 'margin-bottom:10px' }, chu);
-const nutLui = (viec) => h('div', { class: 'giua-chu', style: 'margin-top:16px' },
-  h('button', { class: 'nut-chu', type: 'button', onclick: viec }, '‹ Quay lại'));
 
 function manDangNhap(baoLoi = '') {
-  khungNgoai(
-    oLoi(baoLoi),
-    hoi('Bạn đăng nhập với tư cách nào?'),
+  khungNgoai({ tieuDe: 'Chọn loại tài khoản', phu: 'Đăng nhập hoặc kích hoạt bằng mã do CLB cấp.' },
+    baoLoi ? h('p', { class: 'loi-o', role: 'alert' }, baoLoi) : null,
     h('div', { class: 'nhom' }, Object.keys(CUA).map(k => dong({
       tieu: CUA[k].ten, phu: CUA[k].phu,
       truoc: h('div', { class: 'bieu-tuong' }, bieuTuong(CUA[k].icon)),
@@ -278,28 +294,26 @@ function manDangNhap(baoLoi = '') {
     }))));
 }
 
-function manChonViec(loai) {
+function manChonViec(loai, maCu = '') {
   const v = CUA[loai];
-  khungNgoai(
-    hoi(v.ten + ' · bạn muốn làm gì?'),
+  khungNgoai({ tieuDe: v.ten, lui: () => manDangNhap() },
     h('div', { class: 'nhom' },
-      dong({ tieu: 'Đăng nhập', phu: 'Đã có mật khẩu', truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('khoa')), onclick: () => manNhap(loai, 'dang-nhap') }),
-      dong({ tieu: 'Kích hoạt bằng mã', phu: 'Lần đầu dùng app, hoặc quên mật khẩu', truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('phieu')), onclick: () => manNhap(loai, 'kich-hoat') })),
-    h('p', { class: 'chu-nho giua-chu' }, 'Mã kích hoạt do ', v.ai, ' cấp, dùng một lần. Đừng điền mã kích hoạt vào ô mật khẩu: chọn "Kích hoạt bằng mã" thì app hỏi riêng ô cho nó.'),
-    nutLui(() => manDangNhap()));
+      dong({ tieu: 'Đăng nhập', phu: 'Đã có mật khẩu', truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('khoa')), onclick: () => manNhap(loai, 'dang-nhap', maCu) }),
+      dong({ tieu: 'Kích hoạt bằng mã', phu: 'Lần đầu sử dụng hoặc quên mật khẩu', truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('phieu')), onclick: () => manNhap(loai, 'kich-hoat', maCu) })),
+    h('p', { class: 'goi-y-dn' }, 'Nếu quên mật khẩu, hãy xin mã kích hoạt mới từ ', v.ai, '.'));
 }
 
-function manNhap(loai, cheDo, baoLoiDau = '') {
-  const v = CUA[loai], kh = cheDo === 'kich-hoat';
+function manNhap(loai, cheDo, maCu = '') {
+  const v = CUA[loai], kh = cheDo !== 'dang-nhap', quen = cheDo === 'dat-lai';
   // Ô nhập kiểu nhãn nổi (Lucian #403, anh Long chọn 24/11/2026); tên ô, gợi ý, tự điền giữ như cũ.
   const ma = oNoi(loai === 'hoc_vien' ? 'Mã học viên' : 'Mã thành viên',
-    { name: 'ma', autocomplete: 'username', placeholder: v.mau, autocapitalize: 'characters', spellcheck: 'false', required: true });
+    { name: 'ma', value: maCu, autocomplete: 'username', placeholder: v.mau, autocapitalize: 'characters', spellcheck: 'false', required: true });
   const code = kh ? oNoi('Mã kích hoạt', { name: 'code', autocomplete: 'one-time-code', autocapitalize: 'characters', spellcheck: 'false', required: true }) : null;
-  const mk = oNoi(kh ? 'Mật khẩu tự đặt (ít nhất 8 ký tự)' : 'Mật khẩu',
+  const mk = oNoi(kh ? 'Mật khẩu mới (từ 8 ký tự)' : 'Mật khẩu',
     { name: 'mk', type: 'password', autocomplete: kh ? 'new-password' : 'current-password', required: true }, true);
-  const msg = dongLoi(baoLoiDau);
+  const msg = dongLoi();
   const live = h('p', { class: 'u403-live', role: 'status' });
-  const nut = nutGo(kh ? 'Kích hoạt và đăng nhập' : 'Đăng nhập', { disabled: kh });
+  const nut = nutGo(quen ? 'Đặt lại và đăng nhập' : kh ? 'Kích hoạt và đăng nhập' : 'Đăng nhập', { disabled: kh });
   // Kích hoạt lần đầu: hai ô đồng ý, không đánh dấu sẵn; nút chỉ bấm được khi đã chọn ô bắt buộc.
   const dongY = kh ? oDongY((ok) => { nut.disabled = !ok; }) : null;
   const form = h('form', {
@@ -330,13 +344,20 @@ function manNhap(loai, cheDo, baoLoiDau = '') {
       }
     }
   },
-    ma, code, mk, dongY ? dongY.el : null, msg, nut, live);
+    ma, code, mk, msg, dongY ? dongY.el : null, nut, live);
+  // Chỉ chuyển mã tài khoản khi quay lại hoặc đổi cách đăng nhập, không chuyển mật khẩu hay mã kích hoạt.
+  const giuMa = (tiep) => () => {
+    if (!nut.classList.contains('is-busy') && !nut.classList.contains('is-ok')) tiep(form.elements.ma.value.trim());
+  };
   khungNgoai(
-    hoi(v.ten + ' · ' + (kh ? 'kích hoạt bằng mã' : 'đăng nhập')),
+    { tieuDe: quen ? 'Đặt lại mật khẩu' : kh ? 'Kích hoạt bằng mã' : 'Đăng nhập',
+      phu: kh ? (quen ? 'Xin mã kích hoạt mới từ ' + v.ai + '.' : 'Nhập mã kích hoạt do ' + v.ai + ' cấp.') +
+        ' Mã dùng một lần trong ' + v.han + ' ngày.' : null,
+      vai: v.ten, nhap: true, lui: giuMa(m => manChonViec(loai, m)) },
     form,
-    kh ? h('p', { class: 'chu-nho giua-chu', style: 'margin-top:12px' }, `Mã kích hoạt dùng một lần và hết hạn sau ${v.han} ngày. Ô mật khẩu là mật khẩu bạn tự đặt từ bây giờ, không phải mã kích hoạt.`) : null,
-    nutLui(() => manChonViec(loai)));
-  ma.querySelector('input').focus({ preventScroll: true });
+    h('button', { class: 'nut-chu doi-cach-dn', type: 'button', onclick: giuMa(m => manNhap(loai, kh ? 'dang-nhap' : 'dat-lai', m)) },
+      kh ? 'Đã có mật khẩu? Đăng nhập' : 'Quên mật khẩu?'));
+  (chuanMa(maCu, loai) ? form.elements[kh ? 'code' : 'mk'] : form.elements.ma).focus();
 }
 
 async function vaoApp() {
@@ -349,7 +370,7 @@ async function vaoApp() {
   if (S.toi.bay_gio) S.lech = new Date(S.toi.bay_gio).getTime() - Date.now();
   const [cd, kh] = await Promise.all([S.db.caiDat().catch(() => ({})), S.db.khoiThanhVien().catch(() => [])]);
   S.caiDat = cd; datKhoiTV(kh);
-  if (S.toi.la_phu_trach) S.soCho = (await S.db.dsDon('cho').catch(() => [])).length;
+  if (S.toi.la_phu_trach) S.soCho = await S.db.demCho('don').catch(() => 0);
   // Chưa đồng ý phiên bản thông báo hiện hành (kể cả người kích hoạt trước khi có thông báo): hỏi trước khi vào app.
   const { can, dy } = await canHoi();
   if (can) return manHoiLai(dy);

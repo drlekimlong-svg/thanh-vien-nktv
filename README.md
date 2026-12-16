@@ -18,6 +18,21 @@ Kho này chỉ chứa giao diện và lược đồ cơ sở dữ liệu. Danh s
 
 Quản trị phân quyền ở **Công cụ → Phân quyền** cho tài khoản đã kích hoạt. Cấp (Junior, Senior, Ban cố vấn) và chức vụ trong nhà (nhóm trưởng, nhóm phó) là hai ô riêng. App luôn giữ ít nhất một quản trị đã kích hoạt.
 
+## Theo dõi sinh hoạt và duyệt đơn
+
+Trong **Công cụ → Đơn xin nghỉ**, người có quyền duyệt chọn một đơn để xem chuyên cần và lý do của các đơn trước. Số buổi nghỉ gồm vắng có phép và không phép, chỉ tính các buổi đã đóng có tính chuyên cần từ 01/09 của năm học chứa buổi đang xét đến trước buổi đó. Thành viên đã điểm danh được tính có mặt, kể cả khi đã xin phép nghỉ.
+
+Danh sách lý do tính theo ngày sinh hoạt, gồm cả năm cũ và đơn ghi hộ. Mỗi buổi chỉ còn đơn mới nhất được lưu. Các đơn đã hủy và phiên bản trước khi gửi lại không còn trong dữ liệu. Ứng dụng đọc theo từng thành viên khi mở đơn. Danh sách chung hiển thị toàn bộ đơn chờ và các đơn đã xử lý nằm trong 200 đơn gần nhất.
+
+**Công cụ → Dashboard CLB** dành cho quản trị và Ban cố vấn. Mặc định là năm học hiện tại, có thể đổi tháng, chọn 30 ngày gần nhất hoặc lọc theo nhà.
+
+- Tỷ lệ có mặt bằng tổng lượt đúng giờ và đi trễ chia cho tổng lượt tính chuyên cần của các buổi CLB đã đóng, bao gồm lượt vắng có phép. Thành viên dự được đếm một lần nếu có mặt ít nhất một buổi trong kỳ.
+- Lượt dự tập huấn, workshop được tính riêng. Một việc có nhiều người cùng thực hiện có thể tạo nhiều lượt đóng góp đã xác nhận.
+- Gợi ý tuyên dương là đề xuất để người phụ trách xem xét. Thành viên được gợi ý nếu đúng giờ toàn bộ các buổi được tính (ít nhất 2), dự ít nhất 2 buổi chương trình, hoặc có đóng góp đã xác nhận thuộc nhóm chuyên đề, tổ chức, hướng dẫn, việc CLB đã nghiệm thu. Chọn tên để xem căn cứ. Ứng dụng không tự trao danh hiệu, cộng điểm hoặc công bố danh sách.
+- Chờ xử lý luôn tính trên toàn CLB ở thời điểm tải, độc lập với bộ lọc. Bấm **Làm mới** để cập nhật.
+
+Có thể kiểm tra với dữ liệu giả tại `?demo=admin#quan-ly/dashboard` và `?demo=admin#quan-ly/don`. Chọn đơn “Trùng lịch thi” để xem ví dụ.
+
 ## Đăng nhập
 
 Thành viên không cần email. Ban nhân sự cấp mã kích hoạt trong app (dùng một lần, hết hạn sau 30 ngày); thành viên nhập mã thành viên và mã kích hoạt, tự đặt mật khẩu. Quên mật khẩu thì xin mã mới và làm lại đúng bước đó.

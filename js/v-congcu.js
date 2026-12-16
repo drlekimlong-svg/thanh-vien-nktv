@@ -2,7 +2,7 @@
 // Thành viên: Lịch tuần khả thi, Tập huấn nếu thuộc Ban tổ chức đợt. Quản trị, Ban cố vấn: thêm Gọi ngẫu nhiên.
 // Ai xem được tên (quản trị, phụ trách, người điểm danh) thấy thêm các nhóm quản lý như cũ.
 import { S } from './state.js';
-import { h, dat, dong, nhom, bieuTuong, rong, toast, NHA, moTaTV, tenDep, ngayGio, giaTriNgay, oBat, oChon, thu } from './ui.js';
+import { h, dat, dong, nhom, bieuTuong, rong, toast, NHA, moTaTV, tenDep, ngayGio, giaTriNgay, oBat, oChon, thu, boDau, oTimNhanh } from './ui.js';
 import { manQuanLy, thanhNho } from './v-quanly.js';
 import { muaChung, mayDaTat, datMay, cheDoQT, apMuaLe, dotLich, ngayLe } from './mua-le.js';
 
@@ -24,6 +24,9 @@ const nhomMuaLe = () => {
 };
 
 const dsCongCu = () => [
+  S.toi.la_quan_tri && S.toi.xem_duoc_ten ? dong({
+    truoc: icon('bieu_do'), tieu: 'Dashboard CLB', phu: 'Chuyên cần, hoạt động và gợi ý tuyên dương', href: '#quan-ly/dashboard'
+  }) : null,
   S.toi.la_quan_tri ? dong({ truoc: icon('xuc_xac'), tieu: 'Gọi ngẫu nhiên', phu: 'Một Junior, một Senior hoặc một nhà trong số người đang có mặt', href: '#quan-ly/goi' }) : null,
   // Máy chủ buổi sinh hoạt (anh Long 10/12/2026). Thư mục Drive để riêng tư nên link nằm trong kho công khai được.
   S.toi.la_quan_tri ? dong({ truoc: icon('mo_ngoai'), tieu: 'Máy chủ app sinh hoạt, Đấu trường', phu: 'Mở trên laptop để chạy buổi sinh hoạt', href: 'https://drlekimlong-svg.github.io/san-sinh-hoat-nktv/may-chu/', target: '_blank' }) : null,
@@ -53,6 +56,36 @@ export async function manCongCu(vung) {
     return;
   }
   dat(vung, h('h1', { class: 'tieu-de-lon' }, 'Công cụ'), cc.length ? nhom(null, ...cc) : ml.length ? null : rong('Chưa có công cụ nào cho bạn.'), ml);
+}
+
+/** Sau xepHaiCot, chỉ lọc các mục đã hiện theo quyền. Giữ nguyên nút, liên kết và công tắc mùa lễ. */
+export function khoiTaoTimCongCu(vung) {
+  const tieuDe = vung.querySelector(':scope > .tieu-de-lon');
+  if (!tieuDe || vung.querySelector('.tim-cong-cu')) return;
+  const chuan = (s) => boDau(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  const cacNhom = [...vung.querySelectorAll(':scope > .khoi-cot')].map(khoi => {
+    const nhan = khoi.querySelector('.nhan-nhom')?.textContent || '';
+    const muc = [...khoi.querySelectorAll('.nhom > :not([hidden])')].map(el => {
+      const chu = [...el.querySelectorAll('.chinh, .phu, .o > span, option')].map(x => x.textContent);
+      return { el, tuKhoa: chuan([nhan, ...chu].join(' ')) };
+    });
+    return { khoi, muc };
+  });
+  if (cacNhom.reduce((n, g) => n + g.muc.length, 0) < 2) return;
+
+  tieuDe.after(oTimNhanh('Tìm công cụ', 'Tìm công cụ', giaTri => {
+    const tu = chuan(giaTri).split(' ').filter(Boolean);
+    let so = 0;
+    for (const { khoi, muc } of cacNhom) {
+      let co = false;
+      for (const { el, tuKhoa } of muc) {
+        el.hidden = !tu.every(t => tuKhoa.includes(t));
+        if (!el.hidden) { co = true; so++; }
+      }
+      khoi.hidden = !co;
+    }
+    return !tu.length ? '' : so ? `Tìm thấy ${so} mục` : 'Không tìm thấy công cụ phù hợp. Hãy thử từ khóa khác.';
+  }));
 }
 
 /* ---------- Gọi ngẫu nhiên trong buổi sinh hoạt ----------

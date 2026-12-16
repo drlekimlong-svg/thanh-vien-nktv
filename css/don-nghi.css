@@ -1,0 +1,18 @@
+/* Lịch sử nghỉ trong hộp xử lý đơn. */
+.nghi-duyet > .nhom { margin-bottom: 14px; }
+.nghi-tom-tat section { padding: 14px 16px; }
+.nghi-tom-tat h3 { font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.nghi-thong-ke { background: var(--chinh-nhat-2); }
+.nghi-thong-ke h3 { color: var(--chinh); font-variant-numeric: tabular-nums; }
+.nghi-phan-loai, .nghi-ngay, .nghi-loi { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.nghi-phan-loai { margin-top: 8px; }
+.nghi-ngay, .nghi-loi { justify-content: space-between; }
+.nghi-ngay { font-size: .875rem; font-weight: 600; }
+.nghi-tom-tat .chu-nho { font-size: .8125rem; line-height: 1.45; overflow-wrap: anywhere; }
+.nghi-tom-tat section > .chu-nho:not(:first-child) { margin-top: 8px; }
+.nghi-lich-su, .nghi-lich-su article + article, .nghi-lich-su details { border-top: 1px solid var(--ke); }
+.nghi-lich-su article { padding: 10px 0 4px; overflow-wrap: anywhere; }
+.nghi-lich-su article + article, .nghi-lich-su details { margin-top: 6px; }
+.nghi-ly-do { font-size: .9375rem; white-space: pre-wrap; margin-top: 4px; }
+.nghi-lich-su summary { cursor: pointer; color: var(--chinh); padding: 12px 0; font-size: .875rem; font-weight: 600; }
+.nghi-lich-su summary:focus-visible { outline: 2px solid var(--chinh); outline-offset: 2px; }

@@ -50,13 +50,17 @@ export function demo(vai) {
   buoi.push({ id: 'bd7', dot_id: 'o1', ten: 'Lý thuyết X-quang ngực', bat_dau: new Date(nay + 5 * 60e3).toISOString(), ket_thuc: new Date(nay + 125 * 60e3).toISOString(), dia_diem: 'Giảng đường 3', noi_dung: null, nhom_truc: null, chu_tri: null, tre_sau_phut: 10, ra_sau_phut: 60, tinh_chuyen_can: true, dong: false, phan: 'ly_thuyet', nhom_chon: null, can_dang_ky: false, suc_chua: null, mo_dang_ky_tu: null, han_dang_ky: null });
   const dd = [{ buoi_id: 'b1', thanh_vien_id: 't0', luc: buoi[0].bat_dau, cach: 'qr' }, { buoi_id: 'b1', thanh_vien_id: 't2', luc: new Date(new Date(buoi[0].bat_dau).getTime() + 15 * 60e3).toISOString(), cach: 'qr' }];
   [1, 3, 5, 6, 7, 8, 10, 11, 13, 14].forEach((i, k) => dd.push({ buoi_id: 'b1', thanh_vien_id: 't' + i, luc: new Date(new Date(buoi[0].bat_dau).getTime() + (k % 4 === 3 ? 20 : 2) * 60e3).toISOString(), cach: 'qr' }));
+  // Dữ liệu minh họa cho đối chiếu hai buổi CLB đã đóng trên Dashboard.
+  [0, 1, 2, 5, 6, 7, 9, 10, 11, 13, 15].forEach((i, k) => dd.push({ buoi_id: 'b4', thanh_vien_id: 't' + i,
+    luc: new Date(Date.parse(buoi[2].bat_dau) + (k % 5 === 0 ? 15 : 3) * 60e3).toISOString(), cach: 'qr' }));
   // Buổi đang diễn ra: vài người đã điểm danh để thử bảng đếm theo cấp và công cụ gọi ngẫu nhiên.
   [0, 3, 1, 5, 8, 9, 13, 14].forEach((i, k) => dd.push({ buoi_id: 'b2', thanh_vien_id: 't' + i, luc: new Date(new Date(buoi[1].bat_dau).getTime() + (k === 5 ? 14 : 1) * 60e3).toISOString(), cach: 'qr' }));
   const don = [{ id: 'd1', buoi_id: 'b3', thanh_vien_id: 't3', ly_do: 'Trùng lịch thi', trang_thai: 'cho', gui_luc: new Date(nay - 3600e3).toISOString(), phan_hoi: null },
     { id: 'd2', buoi_id: 'b3', thanh_vien_id: 't8', ly_do: 'Về quê', trang_thai: 'cho', gui_luc: new Date(nay - 2 * 3600e3).toISOString(), phan_hoi: null },
     { id: 'd3', buoi_id: 'b2', thanh_vien_id: 't10', ly_do: 'Trực bệnh viện', trang_thai: 'duyet', gui_luc: new Date(nay - ngay).toISOString(), phan_hoi: null },
     { id: 'd4', buoi_id: 'b1', thanh_vien_id: 't12', ly_do: 'Ốm', trang_thai: 'duyet', gui_luc: new Date(nay - 8 * ngay).toISOString(), phan_hoi: null },
-    { id: 'd5', buoi_id: 'b1', thanh_vien_id: 't15', ly_do: 'Bận việc riêng', trang_thai: 'tu_choi', gui_luc: new Date(nay - 7 * ngay - 3600e3).toISOString(), phan_hoi: 'Gửi sau giờ bắt đầu' }];
+    { id: 'd5', buoi_id: 'b1', thanh_vien_id: 't15', ly_do: 'Bận việc riêng', trang_thai: 'tu_choi', gui_luc: new Date(nay - 7 * ngay - 3600e3).toISOString(), phan_hoi: 'Gửi sau giờ bắt đầu' },
+    { id: 'd6', buoi_id: 'b4', thanh_vien_id: 't3', ly_do: 'Trùng ca trực', trang_thai: 'duyet', gui_luc: new Date(nay - 3 * ngay).toISOString(), phan_hoi: null }];
   const tb = [{ id: 'n1', tieu_de: 'Lịch tuần này', noi_dung: 'Nội dung mẫu của thông báo.\nDòng thứ hai.', ghim: true, dang_luc: new Date(nay - 3600e3).toISOString() }, { id: 'n2', tieu_de: 'Thông báo cũ', noi_dung: 'Mẫu.', ghim: false, dang_luc: new Date(nay - 5 * ngay).toISOString() }];
   const doc = [];
   const nl = ['Lãnh đạo', 'Tổ chức sự kiện', 'Làm việc nhóm', 'Khâu cơ bản', 'Đọc CT-scan bụng', 'Đọc X-quang bụng'].map((ten, i) => ({ id: 'l' + i, nhom: i < 3 ? 'A' : 'B', ten, mo_ta: null, thu_tu: i, dang_dung: true }));
@@ -476,10 +480,12 @@ export function demo(vai) {
       const o = dem(nguoiCoMat(b).map(t => tt(b, t).trang_thai));
       return Object.assign(o, { da_ra: nguoiCoMat(b).filter(t => tt(b, t).ra_luc).length });
     },
-    async chuyenCan(id) {
+    async chuyenCan(id, tu, den) {
       const t = tv.find(x => x.id === id) || hv.find(x => x.id === id);
       if (!t) return dem([]);
-      return dem(buoi.filter(b => b.dong && b.tinh_chuyen_can && trongBuoi(b, t.id)).map(b => tt(b, t).trang_thai));
+      const dau = Date.parse(tu), cuoi = Math.min(Date.parse(den), Date.now());
+      return dem(buoi.filter(b => b.dong && b.tinh_chuyen_can && Date.parse(b.bat_dau) >= dau
+        && Date.parse(b.bat_dau) <= cuoi && trongBuoi(b, t.id)).map(b => tt(b, t).trang_thai));
     },
     async lichSuCuaToi(tu, den) { const t = me(); return buoi.filter(b => !b.dot_id && new Date(b.bat_dau) >= new Date(tu) && new Date(b.bat_dau) <= new Date(den)).map(b => Object.assign({ buoi_id: b.id }, tt(b, t))); },
     async diemNhom() {
@@ -504,7 +510,20 @@ export function demo(vai) {
       });
       return kq;
     },
-    async baoCaoChuyenCan() { return tv.filter(t => t.hoat_dong).map(t => Object.assign({ ma: t.ma, ho_ten: t.ho_ten, gen: t.gen, nha: t.nha, cap: t.cap }, dem(buoi.filter(b => !b.dot_id && b.dong).map(b => tt(b, t).trang_thai)))); },
+    async baoCaoChuyenCan(tu, den) {
+      if (!(await this.toi()).xem_duoc_ten) return [];
+      const ds = buoi.filter(b => !b.dot_id && b.dong && b.tinh_chuyen_can &&
+        Date.parse(b.bat_dau) >= Date.parse(tu) && Date.parse(b.bat_dau) <= Math.min(Date.now(), Date.parse(den)));
+      return tv.map(({ ma, ho_ten, gen, nha, cap, id }) => {
+        const co = ds.filter(b => trongBuoi(b, id) || dd.some(x => x.buoi_id === b.id && x.thanh_vien_id === id));
+        return { ma, ho_ten, gen, nha, cap, ...dem(co.map(b => tt(b, { id }).trang_thai)) };
+      }).filter(t => t.tong);
+    },
+    async demCho(k) { return ({ don, nl: gn, hd })[k].filter(x => x.trang_thai === 'cho').length; },
+    async dongGopDashboard(tu, den) {
+      return hd.filter(x => x.trang_thai === 'dat' && x.loai !== 'khac' && x.ngay >= tu && x.ngay <= den)
+        .map(x => ({ ...x, thanh_vien: tv.find(t => t.id === x.thanh_vien_id) }));
+    },
     async donCuaToi(id) { return don.filter(d => d.thanh_vien_id === id).map(d => Object.assign({}, d, { buoi: buoi.find(b => b.id === d.buoi_id) })); },
     async guiXinNghi(b, ly) { const c = don.find(d => d.buoi_id === b && d.thanh_vien_id === me().id); if (c) Object.assign(c, { ly_do: ly, trang_thai: 'cho' }); else don.push({ id: uid(), buoi_id: b, thanh_vien_id: me().id, ly_do: ly, trang_thai: 'cho', gui_luc: new Date().toISOString() }); },
     async huyXinNghi(id) { don.splice(don.findIndex(d => d.id === id), 1); },

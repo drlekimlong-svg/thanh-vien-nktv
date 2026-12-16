@@ -60,6 +60,20 @@ async function dauDe(them) {
   return Object.assign({ apikey: C.supabaseKey, 'Content-Type': 'application/json' }, v ? { Authorization: 'Bearer ' + v } : null, them);
 }
 const rest = async (duong, tt = {}) => goiFetch(`${C.supabaseUrl}/rest/v1/${duong}`, Object.assign({}, tt, { headers: await dauDe(tt.headers) }));
+// Các danh sách có thể dài qua nhiều kỳ. Luôn phân trang theo thứ tự có khóa duy nhất.
+async function docHet(duong) {
+  const ds = new Map();
+  let offset = 0;
+  for (;;) {
+    const trang = await rest(duong + '&limit=500&offset=' + offset);
+    for (const x of trang) ds.set(x.id, x);
+    if (trang.length < 500) return [...ds.values()];
+    offset += trang.length;
+  }
+}
+const bangCho = { don: 'xin_nghi', nl: 'nang_luc_ghi_nhan', hd: 'hoat_dong_ghi_nhan' };
+// Chỉ tải mã bản ghi để đếm. Không đưa lý do nghỉ hay minh chứng lên trang tổng quan.
+const demCho = async k => (await docHet(bangCho[k] + '?select=id&trang_thai=eq.cho&order=id')).length;
 const rpc = (ten, than = {}) => rest('rpc/' + ten, { method: 'POST', body: JSON.stringify(than) });
 // shortcut: đợt Giáng sinh gọi không truyền đợt, để mã mới chạy được cả khi máy chủ chưa áp 0030 (sau 0030 máy chủ tự lấy
 // đợt đang chạy, là Giáng sinh tới 29/01/2027); bỏ hàm này sau khi đã áp 0030 và chốt điểm Giáng sinh 2026.
@@ -138,12 +152,24 @@ export const api = {
   chuyenCan: (tv, tu, den) => rpc('chuyen_can', { p_tv: tv, p_tu: tu, p_den: den }),
   lichSuCuaToi: (tu, den) => rpc('lich_su_cua_toi', { p_tu: tu, p_den: den }),
   baoCaoChuyenCan: (tu, den) => rpc('bao_cao_chuyen_can', { p_tu: tu, p_den: den }),
+  demCho,
+  dongGopDashboard: (tu, den) => docHet('hoat_dong_ghi_nhan?select=id,loai,ngay,ten,thanh_vien!hoat_dong_ghi_nhan_thanh_vien_id_fkey!inner(ma,ho_ten,nha,gen,cap)' +
+    '&thanh_vien.loai=eq.thanh_vien&trang_thai=eq.dat&loai=in.(trao_lai,chuyen_de,chuong_trinh,viec)' +
+    '&ngay=gte.' + tu + '&ngay=lte.' + den + '&order=ngay.desc,id'),
   diemNhom: (tu, den) => rpc('diem_nhom', { p_tu: tu, p_den: den }),
 
-  donCuaToi: (tv) => rest(`xin_nghi?select=*,buoi(ten,bat_dau)&thanh_vien_id=eq.${tv}&order=gui_luc.desc`),
+  donCuaToi: (tv) => docHet(`xin_nghi?select=*,buoi(ten,bat_dau)&thanh_vien_id=eq.${tv}&order=gui_luc.desc,id`),
   guiXinNghi: (buoi, lyDo) => rpc('gui_xin_nghi', { p_buoi: buoi, p_ly_do: lyDo }),
   huyXinNghi: (id) => rpc('huy_xin_nghi', { p_id: id }),
-  dsDon: (tt) => rest(`xin_nghi?select=*,buoi(ten,bat_dau),thanh_vien!xin_nghi_thanh_vien_id_fkey(ma,ho_ten,gen,nha,cap)${tt ? `&trang_thai=eq.${tt}` : ''}&order=gui_luc.desc&limit=200`),
+  async dsDon() {
+    const q = 'xin_nghi?select=*,buoi(ten,bat_dau),thanh_vien!xin_nghi_thanh_vien_id_fkey(ma,ho_ten,gen,nha,cap)&order=gui_luc.desc,id';
+    const ds = await rest(q + '&limit=200');
+    // Nếu đã đầy trang, lấy riêng toàn bộ đơn chờ để không bỏ sót đơn cũ.
+    if (ds.length < 200) return ds;
+    const cho = await docHet(q + '&trang_thai=eq.cho');
+    const ids = new Set(cho.map(d => d.id));
+    return cho.concat(ds.filter(d => d.trang_thai !== 'cho' && !ids.has(d.id)));
+  },
   xuLyDon: (id, duyet, phanHoi) => rpc('xu_ly_xin_nghi', { p_id: id, p_duyet: duyet, p_phan_hoi: phanHoi || null }),
   ghiVangPhep: (buoi, tv, lyDo) => rpc('ghi_vang_phep', { p_buoi: buoi, p_tv: tv, p_ly_do: lyDo }),
 

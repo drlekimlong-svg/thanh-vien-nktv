@@ -1,0 +1,75 @@
+/* Nền sáng ở cả hai chế độ. Giữ tranh tập thể nguyên tỉ lệ và họa tiết chỉ khâu. */
+.man-dang-nhap { color: var(--chu); max-width: 476px; padding-bottom: calc(var(--dem-day) + 32px); }
+.man-dang-nhap .ten-clb { color: var(--chinh); text-wrap: balance; }
+.man-dang-nhap .khau-hieu { color: var(--chu-2); }
+.man-dang-nhap .gach-ngan { margin-block: 12px 18px; }
+.khung-dn { min-width: 0; }
+.dau-dn { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+.dau-dn .kicker { font-size: .6875rem; letter-spacing: .14em; }
+.lui-dn { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: -6px; min-height: 44px; }
+.lui-dn span { font: 1.5rem/1 var(--sans); transform: translateY(-1px); }
+.khung-dn h2 { margin-top: 5px; font-size: 1.4rem; line-height: 1.25; letter-spacing: -.025em; }
+.khung-dn h2:focus { outline: none; }
+.goi-y-dn { margin-top: 8px; color: var(--chu-2); font-size: .875rem; line-height: 1.5; }
+.khung-dn .loi-o { padding: 12px 0 0; }
+.man-dang-nhap .khung-dn .nhom, .khung-dn .u403-form { margin: 18px 0 0; }
+.man-dang-nhap .khung-dn .nhom > button.dong .chinh { font-weight: 600; font-size: 1rem; }
+.khung-dn .dong .phu { margin-top: 4px; font-size: .84375rem; }
+.khung-dn .dong .mui { color: var(--chinh); }
+.khung-dn .nhom + .goi-y-dn { margin-top: 16px; }
+.khung-dn :is(button, a):focus-visible { outline: 2px solid var(--chinh); outline-offset: 3px; }
+.khung-dn .chan-du-lieu { padding-top: 16px; margin-top: 22px; }
+.khung-dn .chan-du-lieu svg { width: 18px; height: 18px; margin-right: 6px; vertical-align: -.25em; }
+.khung-dn .chan-du-lieu small, .khung-dn .phien-ngoai { color: var(--chu-2); }
+.khung-dn .phien-ngoai { margin-top: 10px; }
+
+/* Giữ nhãn nổi cả khi trình duyệt tự điền. */
+.khung-dn .u403-f { height: 56px; }
+.khung-dn .u403-f label { top: 18px; color: var(--chu-2); }
+.khung-dn .u403-in { font-size: max(1rem, 16px); }
+.khung-dn .u403-in:-webkit-autofill + label { transform: translateY(-10px) scale(.76); }
+.khung-dn .u403-eye { width: 44px; height: 44px; right: 5px; top: 6px; color: var(--chu-2); }
+.khung-dn .u403-f.is-f label { color: var(--chinh); }
+.khung-dn .u403-f.is-err label { color: var(--vang); }
+.khung-dn .u403-msg { font-size: .84375rem; min-height: 0; scroll-margin-block: 80px; }
+.khung-dn .u403-msg:not(.is-on) { display: none; }
+.khung-dn .u403-msg + .u403-f { margin-top: 10px; }
+.khung-dn .u403-go { margin-top: 18px; font-size: 1rem; }
+.doi-cach-dn { display: block; min-height: 44px; margin: 4px auto 0; font-weight: 600; }
+.doi-cach-dn + .chan-du-lieu { margin-top: 10px; }
+
+@media (hover: hover) {
+  .man-dang-nhap .nhom > button.dong:hover { background: var(--chinh-nhat-2); box-shadow: 0 0 0 1px var(--chinh); }
+  .khung-dn .nut-chu:hover, .khung-dn .chan-du-lieu:hover .hang { text-decoration: underline; text-underline-offset: 3px; }
+}
+@media (max-width: 899px) {
+  .man-dang-nhap.dang-nhap-ma { justify-content: flex-start; padding-top: calc(var(--dem-dau) + 12px); }
+  body:has(.tuy-nhap) .dang-nhap-ma { padding-top: calc(var(--dem-dau) + 48px); }
+  .dang-nhap-ma .nhan-dien-dn { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--vien); }
+  .dang-nhap-ma .nhan-dien-dn::before { content: ""; flex: none; width: 32px; height: 34px; background: url("../img/logo.webp") no-repeat center / contain; }
+  .dang-nhap-ma .ten-clb { font-size: 1.0625rem; text-align: left; margin: 0; }
+  .dang-nhap-ma .nhan-dien-dn :is(br, .banner-ngoai, .khau-hieu, .gach-ngan) { display: none; }
+  .dang-nhap-ma .khung-dn { padding-top: 4px; }
+}
+@media (max-width: 359px) {
+  .man-dang-nhap .nhom > button.dong { gap: 9px; padding-inline: 10px; }
+  .man-dang-nhap .nhom > button.dong .bieu-tuong { width: 38px; height: 38px; }
+  .khung-dn .u403-pw label { font-size: .8125rem; }
+}
+@media (min-width: 900px) {
+  .man-dang-nhap {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 39%); align-items: center;
+    gap: clamp(44px, 6vw, 88px); max-width: 1220px; padding: 44px min(4vw, 60px);
+  }
+  .nhan-dien-dn { display: flex; flex-direction: column; align-items: center; }
+  .man-dang-nhap .ten-clb { margin: 0; font-size: clamp(2.4rem, 3.4vw, 3.25rem); line-height: 1.12; }
+  .man-dang-nhap .khau-hieu { font-size: clamp(1.125rem, 1.5vw, 1.375rem); margin-top: 12px; }
+  .man-dang-nhap .banner-ngoai { order: 1; margin: 0; border-radius: 20px; }
+  .man-dang-nhap .gach-ngan { margin-block: 20px 24px; }
+  .khung-dn h2 { font-size: 1.75rem; }
+  .khung-dn .goi-y-dn { font-size: .9375rem; }
+  .man-dang-nhap .khung-dn .nhom, .khung-dn .u403-form { margin-top: 24px; }
+  .man-dang-nhap .nhom > button.dong { min-height: 88px; gap: 16px; }
+  .man-dang-nhap .khung-dn .nhom > button.dong .chinh { font-size: 1.0625rem; }
+  .khung-dn .dong .phu { font-size: .875rem; }
+}

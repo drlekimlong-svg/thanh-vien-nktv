@@ -1,13 +1,18 @@
 // Lịch sinh hoạt và xin nghỉ của thành viên.
 import { veNoiDung } from './noi-dung-tb.js';
 import { S } from './state.js';
-import { h, dat, dong, nhom, moSheet, thu, toast, gio, ngay, ngayGio, namHoc, oNhap, rong, dauNgay, soLieu, xacNhan, bieuTuong, TT_DIEM_DANH } from './ui.js';
+import { h, dat, dong, nhom, moSheet, thu, toast, gio, ngay, ngayGio, namHoc, oNhap, rong, dauNgay, soLieu, xacNhan, bieuTuong, TT_DIEM_DANH, boDau, oTimNhanh } from './ui.js';
+
+// Chung cho hai màn Hôm nay và Lịch. Chỉ ước lượng 3 giờ với buổi không ghi giờ kết thúc.
+export function conBuoi(b, nay = Date.now()) {
+  const het = b.ket_thuc ? Date.parse(b.ket_thuc) : Date.parse(b.bat_dau) + 3 * 3600e3;
+  return !b.dong && het > nay;
+}
 
 const TT_DON = { cho: 'Chờ duyệt', duyet: 'Đã duyệt', tu_choi: 'Không duyệt' };
 export const nhanDon = (d) => h('span', { class: 'the-nhan ' + d.trang_thai }, TT_DON[d.trang_thai]);
 
-let donCache = null;
-const taiDon = async () => (donCache = await S.db.donCuaToi(S.toi.id));
+const taiDon = () => S.db.donCuaToi(S.toi.id);
 
 /** Sheet chi tiết một buổi: nội dung, trạng thái của tôi, xin nghỉ. */
 export async function suKienBuoi(b, sauKhi) {
@@ -63,7 +68,9 @@ export async function suKienBuoi(b, sauKhi) {
       }, 'Hủy đơn') : null) : null,
     !coMat && (!toiDon || toiDon.trang_thai === 'tu_choi') && !b.dong ? form : null);
   };
-  await ve();
+  const tai = () => ve().catch(() => dat(noiDung, rong('Chưa tải được chi tiết buổi sinh hoạt.'),
+    h('button', { type: 'button', class: 'nut phu day', onclick: tai }, 'Thử lại')));
+  await tai();
 }
 
 /* Buổi của chương trình (đợt tập huấn, workshop; migration 0039): hiện xen với buổi CLB, chỉ đọc, không xin nghỉ, không tính điểm nhóm. */
@@ -91,38 +98,84 @@ export function suKienBuoiCT(b) {
 
 export async function manLich(vung) {
   const nam = namHoc();
-  const [ds0, don, ct] = await Promise.all([S.db.dsBuoi(nam.tu, nam.den), taiDon(), S.db.buoiChuongTrinh(nam.tu, nam.den).catch(() => [])]);
-  const ds = ds0.concat(ct).sort((a, b) => new Date(a.bat_dau) - new Date(b.bat_dau));
-  const nay = Date.now();
-  const sap = ds.filter(b => new Date(b.bat_dau).getTime() >= nay - 3 * 3600e3);
-  const qua = ds.filter(b => new Date(b.bat_dau).getTime() < nay - 3 * 3600e3).reverse();
-  const cc = await S.db.chuyenCan(S.toi.id, nam.tu, nam.den).catch(() => null);
+  const [ds0, don, ct, cc] = await Promise.all([
+    S.db.dsBuoi(nam.tu, nam.den), taiDon(),
+    S.db.buoiChuongTrinh(nam.tu, nam.den).catch(() => []),
+    S.db.chuyenCan(S.toi.id, nam.tu, nam.den).catch(() => null)
+  ]);
+  const ds = ds0.concat(ct).sort((a, b) => Date.parse(a.bat_dau) - Date.parse(b.bat_dau));
+  const chuan = s => boDau(s).replace(/[^a-z0-9]+/g, ' ').trim();
+  const chiMuc = new Map(ds.map(b => [b.id, chuan([
+    b.ten, b.dot_ma, b.dot_ten, b.dia_diem, b.nhom_truc, ngay(b.bat_dau), gioCT(b)
+  ].join(' '))]));
   const mapDon = new Map(don.map(d => [d.buoi_id, d]));
-  const lai = () => manLich(vung);
-  const hangCT = (b) => {
-    const e = dong({ truoc: dauNgay(b.bat_dau), tieu: b.ten, phu: gioCT(b) + (b.dia_diem ? ' · ' + b.dia_diem : '') + (b.toi_vao ? ' · ' + daDiemDanhCT(b) : ''),
-      sau: h('span', { class: 'the-nhan' }, b.dot_ma), onclick: () => suKienBuoiCT(b) });
-    e.style.background = 'color-mix(in srgb, var(--chinh) 6%, transparent)';
-    return e;
+  const danhSach = h('div', { class: 'lich-ds' });
+  let loai = 'tat-ca', tu = [];
+  // Cập nhật tại chỗ để không mất bộ lọc, vị trí trong danh sách sau khi gửi hoặc hủy đơn.
+  const hang = b => {
+    const tt = h('span', { class: 'lich-don' }, mapDon.has(b.id) ? nhanDon(mapDon.get(b.id)) : null);
+    const capNhatDon = async () => {
+      try {
+        const d = (await taiDon()).find(x => x.buoi_id === b.id);
+        if (d) mapDon.set(b.id, d); else mapDon.delete(b.id);
+        dat(tt, d ? nhanDon(d) : null);
+      } catch (_) { toast('Chưa cập nhật được trạng thái đơn. Mở lại Lịch để kiểm tra.', true); }
+    };
+    return dong({
+      truoc: dauNgay(b.bat_dau), tieu: b.ten,
+      phu: [
+        h('div', null, [gioCT(b), b.dia_diem, b.nhom_truc ? 'Trực · ' + b.nhom_truc : ''].filter(Boolean).join(' · ')),
+        b.dot_id ? h('div', { class: 'lich-ma' }, b.dot_ma, b.toi_vao ? ' · ' + daDiemDanhCT(b) : '') : tt
+      ],
+      onclick: b.dot_id ? () => suKienBuoiCT(b) : () => suKienBuoi(b, capNhatDon)
+    });
   };
-  const hang = (b) => b.dot_id ? hangCT(b) : dong({
-    truoc: dauNgay(b.bat_dau), tieu: b.ten, phu: gio(b.bat_dau) + (b.dia_diem ? ' · ' + b.dia_diem : '') + (b.nhom_truc ? ' · Trực: ' + b.nhom_truc : ''),
-    sau: mapDon.has(b.id) ? nhanDon(mapDon.get(b.id)) : null, onclick: () => suKienBuoi(b, lai)
+  function ve() {
+    const nay = Date.now();
+    const phuHop = ds.filter(b => (loai === 'tat-ca' || (loai === 'ct') === !!b.dot_id)
+      && tu.every(t => chiMuc.get(b.id).includes(t)));
+    const dang = [], sap = [], qua = [];
+    for (const b of phuHop) {
+      if (!conBuoi(b, nay)) qua.push(b);
+      else if (Date.parse(b.bat_dau) <= nay) dang.push(b);
+      else sap.push(b);
+    }
+    dat(danhSach,
+      dang.length ? nhom('Đang diễn ra', dang.map(hang)) : null,
+      sap.length ? nhom('Sắp tới', sap.map(hang)) : null,
+      !sap.length && !dang.length && !tu.length ? rong('Chưa có buổi nào sắp tới.') : null,
+      qua.length ? nhom('Đã qua · năm học ' + nam.nhan, qua.reverse().map(hang)) : null);
+    return tu.length ? (phuHop.length ? `Tìm thấy ${phuHop.length} buổi` : 'Không tìm thấy buổi phù hợp. Hãy đổi từ khóa hoặc bộ lọc.') : '';
+  }
+  const tim = oTimNhanh('Tìm buổi sinh hoạt', 'Tên buổi, ngày, phòng, nhà trực', giaTri => {
+    tu = chuan(giaTri).split(' ').filter(Boolean);
+    return ve();
   });
-  dat(vung,
-    h('h1', { class: 'tieu-de-lon' }, 'Lịch sinh hoạt'),
-    h('div', { class: 'hang-nut', style: 'margin-bottom:20px' },
-      S.toi.lich_moi_nha || S.toi.lich_nha || (S.toi.lich_duoc_giao || []).length ? h('a', { class: 'nut', href: '#lich/soan' }, 'Soạn lịch') : null,
-      h('a', { class: 'nut phu', href: '#lich/kho' }, 'Kho lịch')),
-    !S.toi.lich_moi_nha && (S.toi.lich_duoc_giao || []).length ? h('p', { class: 'chu-nho', style: 'margin:-10px 0 18px' },
-      'Bạn được phân công soạn lịch cho ' + S.toi.lich_duoc_giao.map(p => 'nhà ' + p.nha + (p.den_ngay ? ' (đến hết ' + ngay(p.den_ngay) + ')' : '')).join(', ') + '.') : null,
-    nhom(null,
-      dong({ tieu: 'Điểm nhóm', phu: 'Xếp hạng 6 nhà theo chuyên cần và test đầu giờ', truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('sao')), href: '#lich/diem-nhom' }),
-      dong({ tieu: 'Biên bản sinh hoạt', phu: 'Nhà trực ghi sau mỗi buổi, cả CLB đọc khi đã chốt', truoc: h('div', { class: 'bieu-tuong' }, bieuTuong('phieu')), href: '#lich/bien-ban' })),
-    cc && cc.tong ? soLieu([
-      { so: Math.round((cc.dung + cc.tre) / cc.tong * 100) + '%', ten: `Chuyên cần ${cc.dung + cc.tre}/${cc.tong}` },
-      { so: cc.tre, ten: 'Trễ', lop: 'tre' }, { so: cc.phep, ten: 'Có phép', lop: 'phep' }, { so: cc.vang, ten: 'Vắng', lop: 'vang' }
-    ]) : null,
-    sap.length ? nhom('Sắp tới', sap.map(hang)) : rong('Chưa có buổi nào sắp tới.'),
-    qua.length ? nhom('Đã qua · năm học ' + nam.nhan, qua.map(hang)) : null);
+  const loc = ct.length ? h('div', { class: 'tv-loc', role: 'group', 'aria-label': 'Lọc theo loại buổi' },
+    [['tat-ca', 'Tất cả'], ['clb', 'CLB'], ['ct', 'Tập huấn']].map(([ma, ten]) =>
+      h('button', { type: 'button', 'aria-pressed': String(ma === loai), onclick: e => {
+        loai = ma;
+        for (const nut of loc.children) nut.setAttribute('aria-pressed', String(nut === e.currentTarget));
+        tim.querySelector('[role="status"]').textContent = ve();
+      } }, ten))) : null;
+  ve();
+  const duocSoan = S.toi.lich_moi_nha || S.toi.lich_nha || (S.toi.lich_duoc_giao || []).length;
+  const loiTat = h('div', { class: 'lich-lien-ket' },
+    duocSoan ? h('a', { class: 'nut', href: '#lich/soan' }, bieuTuong('lich'), 'Soạn lịch') : null,
+    h('a', { class: 'nut phu', href: '#lich/kho' }, bieuTuong('don'), 'Kho lịch'),
+    h('a', { class: 'nut phu', href: '#lich/diem-nhom' }, bieuTuong('sao'), 'Điểm nhóm'),
+    h('a', { class: 'nut phu', href: '#lich/bien-ban' }, bieuTuong('phieu'), 'Biên bản'),
+    !S.toi.lich_moi_nha && (S.toi.lich_duoc_giao || []).length ? h('p', { class: 'chu-nho' },
+      'Bạn được phân công soạn lịch cho ' + S.toi.lich_duoc_giao.map(p => 'nhà ' + p.nha + (p.den_ngay ? ' (đến hết ' + ngay(p.den_ngay) + ')' : '')).join(', ') + '.') : null);
+  vung.classList.add('lich-tv');
+  dat(vung, h('h1', { class: 'tieu-de-lon' }, 'Lịch sinh hoạt'),
+    h('div', { class: 'lich-khung' },
+      h('section', { class: 'lich-chinh', 'aria-label': 'Các buổi sinh hoạt' }, tim, loc, danhSach),
+      h('div', { class: 'lich-ben' }, loiTat,
+        cc && cc.tong ? h('section', { class: 'lich-chuyen-can' },
+          h('h2', null, 'Chuyên cần của tôi'),
+          soLieu([
+            { so: Math.round((cc.dung + cc.tre) / cc.tong * 100) + '%', ten: `Có mặt ${cc.dung + cc.tre}/${cc.tong}` },
+            { so: cc.tre, ten: 'Trễ', lop: 'tre' }, { so: cc.phep, ten: 'Có phép', lop: 'phep' }, { so: cc.vang, ten: 'Vắng', lop: 'vang' }
+          ])) : null)));
 }

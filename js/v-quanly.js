@@ -21,6 +21,7 @@ const nhomGap = (nhan, con, mo = true, doi = null) => h('details', { class: 'kho
 
 export async function tuyenQuanLy(vung, con) {
   const [a, b, c] = con;
+  if (a === 'dashboard') return (await import('./v-dashboard.js')).manDashboard(vung, thanhNho);
   if (a === 'thanh-vien') return manThanhVien(vung);
   if (a === 'buoi' && b) return manMotBuoi(vung, b);
   if (a === 'buoi') return manDsBuoi(vung);
@@ -43,17 +44,17 @@ export async function tuyenQuanLy(vung, con) {
 export async function manQuanLy(vung) {
   const qt = S.toi.la_quan_tri, pt = S.toi.la_phu_trach, ad = S.toi.la_admin;
   const [don, nl, hd] = await Promise.all([
-    pt ? S.db.dsDon('cho').catch(() => []) : [],
-    qt ? S.db.nangLucCho().catch(() => []) : [],
-    qt ? S.db.hoatDongCho().catch(() => []) : []
+    pt ? S.db.demCho('don').catch(() => 0) : 0,
+    qt ? S.db.demCho('nl').catch(() => 0) : 0,
+    qt ? S.db.demCho('hd').catch(() => 0) : 0
   ]);
-  const choXn = nl.length + hd.length;
+  const choXn = nl + hd;
   const so = (n) => n ? h('span', { class: 'so-dem' }, n) : null;
   dat(vung,
     h('h1', { class: 'tieu-de-lon' }, 'Công cụ'),
     nhom('Sinh hoạt',
       dong({ tieu: 'Buổi sinh hoạt và điểm danh', phu: pt ? 'Tạo lịch, quét mã, xem hiện diện' : 'Xem hiện diện từng buổi', truoc: icon('quet'), href: '#quan-ly/buoi' }),
-      pt ? dong({ tieu: 'Đơn xin nghỉ', truoc: icon('don'), sau: so(don.length), href: '#quan-ly/don' }) : null,
+      pt ? dong({ tieu: 'Đơn xin nghỉ', truoc: icon('don'), sau: so(don), href: '#quan-ly/don' }) : null,
       dong({ tieu: 'Báo cáo chuyên cần', truoc: icon('bieu_do'), href: '#quan-ly/bao-cao' }),
       S.toi.xem_duoc_ten || qt ? dong({ tieu: 'Tham gia chương trình', phu: 'Buổi tập huấn, workshop mỗi người đã dự, để xét danh hiệu', truoc: icon('bieu_do'), href: '#quan-ly/bao-cao-ct' }) : null,
       dong({ tieu: 'Điểm nhóm', phu: 'Xếp hạng 6 nhà theo chuyên cần và test đầu giờ', truoc: icon('sao'), href: '#lich/diem-nhom' }),
@@ -759,7 +760,60 @@ export async function manMotBuoi(vung, id, tc) {
 }
 
 /* ---------- Đơn xin nghỉ ---------- */
+// Tải riêng khi mở đơn. Chuyên cần lấy từ điểm danh, không suy ra từ số đơn đã duyệt.
+function lichSuNghi(d) {
+  const batDau = Date.parse(d.buoi.bat_dau), nam = namHoc(batDau);
+  // chuyen_can tính cả hai mốc và tự giới hạn đến hiện tại. Trừ 1 ms để loại buổi đang xét, kể cả khi đã đóng.
+  const den = new Date(batDau - 1).toISOString();
+  const thongKe = h('section', { class: 'nghi-thong-ke', 'aria-live': 'polite' });
+  const lichSu = h('section', { class: 'nghi-lich-su', 'aria-live': 'polite' });
+  const chuNho = (chu) => h('p', { class: 'chu-nho' }, chu);
+  const tai = async (vung, ten, doc) => {
+    dat(vung, chuNho('Đang tải ' + ten + '…'));
+    try {
+      dat(vung, await doc());
+    } catch (_) {
+      dat(vung, h('div', { class: 'nghi-loi' }, chuNho('Chưa tải được ' + ten + '.'),
+        h('button', { type: 'button', class: 'nut-chu', onclick: () => tai(vung, ten, doc) }, 'Thử lại')));
+    }
+  };
+  tai(thongKe, 'chuyên cần', async () => {
+    const cc = await S.db.chuyenCan(d.thanh_vien_id, nam.tu, den);
+    if (!cc || ![cc.phep, cc.vang, cc.tong].every(n => Number.isSafeInteger(n) && n >= 0)
+        || cc.phep + cc.vang > cc.tong) throw new Error('Chuyên cần chưa đủ dữ liệu');
+    return [
+      h('h3', null, cc.tong ? `Đã nghỉ ${cc.phep + cc.vang}/${cc.tong} buổi` : 'Chưa có dữ liệu chuyên cần'),
+      cc.tong ? h('div', { class: 'nghi-phan-loai' },
+        h('span', { class: cc.phep ? 'the-nhan phep' : 'the-nhan' }, cc.phep + ' có phép'),
+        h('span', { class: cc.vang ? 'the-nhan vang' : 'the-nhan' }, cc.vang + ' không phép')) : null,
+      chuNho(`Năm học ${nam.nhan} · Chỉ xét các buổi trước đã đóng và có tính chuyên cần.`)
+    ];
+  });
+  tai(lichSu, 'các đơn trước', async () => {
+    // Danh sách chung giới hạn số đơn đã xử lý. Đọc theo đúng thành viên để không bỏ sót đơn cũ.
+    const ds = await S.db.donCuaToi(d.thanh_vien_id);
+    if (!Array.isArray(ds)) throw new Error('Thiếu dữ liệu đơn');
+    const truoc = ds.filter(x => x.thanh_vien_id === d.thanh_vien_id && x.id !== d.id && x.buoi_id !== d.buoi_id);
+    const thieu = truoc.some(x => !Number.isFinite(Date.parse(x.buoi?.bat_dau)));
+    const cu = truoc.filter(x => Date.parse(x.buoi?.bat_dau) < batDau)
+      .sort((a, b) => Date.parse(b.buoi.bat_dau) - Date.parse(a.buoi.bat_dau));
+    const hang = x => h('article', null,
+      h('div', { class: 'nghi-ngay' }, h('time', { datetime: x.buoi.bat_dau }, ngay(x.buoi.bat_dau)), nhanDon(x)),
+      chuNho(x.buoi.ten), h('p', { class: 'nghi-ly-do' }, x.ly_do || 'Không ghi lý do'));
+    return [
+      h('h3', null, 'Đơn của các buổi trước', cu.length ? ' · ' + cu.length : ''),
+      cu.slice(0, 2).map(hang),
+      cu.length > 2 ? h('details', null, h('summary', null, `Xem thêm ${cu.length - 2} đơn`), cu.slice(2).map(hang)) : null,
+      thieu ? chuNho('Một số đơn thiếu ngày sinh hoạt nên chưa hiển thị.') : null,
+      cu.length ? chuNho('Mọi năm học · Mỗi buổi lưu đơn mới nhất, kể cả đơn ghi hộ. Có điểm danh thì không tính nghỉ.')
+        : !thieu ? chuNho('Chưa ghi nhận đơn xin nghỉ nào cho các buổi trước.') : null
+    ];
+  });
+  return h('div', { class: 'nhom nghi-tom-tat' }, thongKe, lichSu);
+}
+
 async function manDon(vung) {
+  if (!S.toi.la_phu_trach) return dat(vung, thanhNho('Đơn xin nghỉ'), rong('Chỉ người phụ trách được xử lý đơn xin nghỉ.'));
   const lai = () => manDon(vung);
   const ds = await S.db.dsDon();
   const cho = ds.filter(d => d.trang_thai === 'cho'), xong = ds.filter(d => d.trang_thai !== 'cho');
@@ -778,10 +832,11 @@ async function manDon(vung) {
     };
     const nutKhong = h('button', { class: 'nut nguy', type: 'button', onclick: () => bam(false, nutKhong) }, 'Không duyệt');
     const nutDuyet = h('button', { class: 'nut', type: 'button', onclick: () => bam(true, nutDuyet) }, 'Duyệt');
-    const f = h('form', { onsubmit: (e) => e.preventDefault() },
+    const f = h('form', { class: 'nghi-duyet', onsubmit: (e) => e.preventDefault() },
       h('div', { class: 'nhom' },
         dong({ tieu: d.buoi.ten, phu: ngayGio(d.buoi.bat_dau) }),
         dong({ tieu: d.ly_do, phu: 'Gửi ' + ngayGio(d.gui_luc) + (new Date(d.gui_luc) > new Date(d.buoi.bat_dau) ? ' · Sau giờ bắt đầu' : '') })),
+      lichSuNghi(d),
       h('div', { class: 'nhom' }, oNhap('Phản hồi (nếu có)', { name: 'ph', value: d.phan_hoi })),
       h('div', { class: 'hang-nut' }, nutKhong, nutDuyet));
     const s = moSheet({ tieuDe: d.thanh_vien.ho_ten, noiDung: f });
@@ -796,7 +851,7 @@ async function manDon(vung) {
   const nhan = (g) => `${ngayGio(g[0].buoi.bat_dau)} · ${g[0].buoi.ten} · ${g.length} đơn`;
   dat(vung, thanhNho('Đơn xin nghỉ'),
     cho.length ? [h('h2', { class: 'tieu-muc' }, `Chờ duyệt · ${cho.length}`), theoBuoi(cho, true).map(g => nhomGap(nhan(g), g.map(hang)))] : rong('Không có đơn nào đang chờ.'),
-    xong.length ? [h('h2', { class: 'tieu-muc' }, 'Đã xử lý'), theoBuoi(xong, false).map((g, i) => nhomGap(nhan(g), g.map(hang), i === 0))] : null);
+    xong.length ? [h('h2', { class: 'tieu-muc' }, ds.length >= 200 ? 'Đã xử lý gần đây' : 'Đã xử lý'), theoBuoi(xong, false).map((g, i) => nhomGap(nhan(g), g.map(hang), i === 0))] : null);
 }
 
 /* ---------- Thông báo ---------- */

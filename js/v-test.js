@@ -21,7 +21,7 @@ function trangThaiBai(b) {
 
 /** Bài test đầu giờ: chỉ mở khi đã điểm danh buổi gắn với bài. */
 export const laDauGio = (b) => !!b.buoi_id;
-export const baoChoDiemDanh = (b) => toast(`Bài này mở sau khi bạn điểm danh buổi ${ngay(b.buoi_bat_dau)}. Điểm danh xong, mở lại trang Post-test.`);
+export const baoChoDiemDanh = (b) => toast(`Bài này mở sau khi bạn điểm danh buổi ${ngay(b.buoi_bat_dau)}. Sau đó, chọn lại bài ở Hôm nay hoặc mở lại Bài làm.`);
 
 export async function manPostTest(vung) {
   // Phiếu trả lời bài giấy (v-baigiay.js) nằm trên cùng; khối đó không bao giờ báo lỗi.
@@ -41,7 +41,10 @@ export async function manPostTest(vung) {
     })) : rong('Chưa có bài post-test nào.'));
 }
 
-function moBai(b, tt) {
+// Dùng chung với Hôm nay. Chỉ vào màn làm bài sau khi người dùng xác nhận.
+export function moBai(b, tt = trangThaiBai(b)) {
+  if (tt.khoa) return baoChoDiemDanh(b);
+  if (!tt.lam && !tt.xem) { location.hash = 'post-test'; return; }
   if (tt.xem && !tt.lam) { location.hash = 'post-test/ket-qua/' + b.id; return; }
   if (tt.chu === 'Đang làm dở' || b.da_gui === 0) {
     xacNhan({

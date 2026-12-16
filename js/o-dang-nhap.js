@@ -12,6 +12,7 @@ export function oNoi(nhan, tt, matKhau = false) {
   const inp = h('input', Object.assign({ class: 'u403-in', id }, tt));
   const f = h('div', { class: 'u403-f' + (matKhau ? ' u403-pw' : '') }, inp, h('label', { for: id }, nhan));
   const sync = () => f.classList.toggle('is-up', f.classList.contains('is-f') || !!inp.value);
+  sync();
   inp.addEventListener('focus', () => { f.classList.add('is-f'); sync(); });
   inp.addEventListener('blur', () => { f.classList.remove('is-f'); sync(); });
   inp.addEventListener('input', () => { if (f.classList.contains('is-err')) boLoi(f); sync(); });
@@ -33,17 +34,21 @@ export const dongLoi = (chu = '') => { const p = h('p', { class: 'u403-msg' + (c
 
 /** Báo sai: ô f (có thể null) rung, gạch đỏ chạy ngang, con trỏ về ô đó. */
 export function baoLoi(f, msg, chu) {
+  const cu = msg.parentElement.querySelector('.u403-f.is-err');
+  if (cu) boLoi(cu);
+  if (f) f.after(msg);
   msg.textContent = chu; msg.classList.add('is-on');
   if (!f) return;
   const i = f.querySelector('input');
   f.classList.remove('is-shake'); void f.offsetWidth; f.classList.add('is-err', 'is-shake');
   i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-describedby', msg.id);
-  i.focus({ preventScroll: true });
+  i.focus();
+  msg.scrollIntoView({ block: 'nearest' });
 }
 function boLoi(f) {
   const i = f.querySelector('input'), m = document.getElementById(i.getAttribute('aria-describedby') || '');
-  f.classList.remove('is-err'); i.removeAttribute('aria-invalid');
-  if (m) m.classList.remove('is-on');
+  f.classList.remove('is-err'); i.removeAttribute('aria-invalid'); i.removeAttribute('aria-describedby');
+  if (m) { m.classList.remove('is-on'); m.textContent = ''; }
 }
 
 /** Nút gửi: chữ → vòng quay khi đang kiểm → dấu tích khi đúng. */
