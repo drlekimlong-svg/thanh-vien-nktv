@@ -1,4 +1,5 @@
 _thu/
 private/
 *.sql.local
+supabase/.temp/
 __pycache__/
