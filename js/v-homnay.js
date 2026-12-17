@@ -115,8 +115,9 @@ const LOI_NGAY_THUONG = [
   'Đón Nhận – Trưởng thành – Trao lại: mỗi tuần một bước',
   'Ôn lại một kỹ năng của buổi trước, mười phút là đủ'
 ];
-/** Mascot ở dải xanh: của nhà mình; chưa có nhà (Junior chờ chọn nhà) thì đổi ngẫu nhiên theo ngày. */
+/** Kurama là lựa chọn riêng của quản trị, không tham gia vòng chọn ngẫu nhiên của sáu nhà sinh hoạt. */
 function linhVat() {
+  if (S.toi.kurama && S.toi.loai === 'thanh_vien') return { anh: 'kurama', ten: 'Hắc Cửu Vĩ Hồ' };
   if (S.toi.nha && NHA[S.toi.nha]) return NHA[S.toi.nha];
   return NHA[DS_NHA[bam((S.toi.id || '') + '|' + giaTriNgay(Date.now())) % DS_NHA.length]];
 }
@@ -320,6 +321,8 @@ export async function manHomNay(vung) {
     h('p', { class: 'chu-nho' }, 'Không tính điểm nhóm'),
     nhom(null, chuongTrinh.map(theCT))) : null;
 
+  const mascot = linhVat();
+  const anhThuong = `img/${mascot.anh}.webp`;
   const dau = h('section', { class: 'hero-hom-nay co-linh-vat' },
       // Mùa lễ: tuyết và dây đèn là con đầu tiên, không nhận chạm, nên nằm dưới mọi chữ và nút.
       pha === 'tet' ? [maiRoi(), canhMai()] : pha ? [lopTuyet(), dayDen()] : null,
@@ -334,11 +337,10 @@ export async function manHomNay(vung) {
       h('h1', null, thuDai(nay), ', ', ngayNgan(nay)),
       h('p', { class: 'loi-chao' }, loiChao(toi, pha)),
       moTa ? h('div', { class: 'phu' }, moTa) : null,
-      // Mascot nhà đứng ở góc và "nói" lời chào (anh Long 24/11/2026); chưa có nhà thì mỗi ngày một mascot ngẫu nhiên.
-      // Mùa lễ: ảnh đội mũ, quàng khăn, ném tuyết hoặc Năm mới; thiếu ảnh thì lùi về ảnh thường.
-      h('a', { class: 'linh-vat', href: '#ho-so', 'aria-label': 'Hồ sơ của tôi' }, h('img', pha
-        ? { src: anhLinhVatLe(linhVat().anh, S.toi.id || '', ngayMua, pha), alt: '', onerror: (e) => { const i = e.currentTarget; if (!i.dataset.lui) { i.dataset.lui = '1'; i.src = `img/${linhVat().anh}.webp`; } } }
-        : { src: `img/${linhVat().anh}.webp`, alt: '' })));
+      // Đổi hình theo mùa. Nếu ảnh lễ lỗi, dùng ảnh thường của chính mascot đang hiện.
+      h('a', { class: 'linh-vat', href: '#ho-so', 'aria-label': 'Hồ sơ của tôi', title: mascot.anh === 'kurama' ? 'Kurama · Hắc Cửu Vĩ Hồ' : null },
+        h('img', { src: pha ? anhLinhVatLe(mascot.anh, S.toi.id || '', ngayMua, pha) : anhThuong, alt: '',
+          onerror: pha ? e => { const i = e.currentTarget; if (!i.dataset.lui) { i.dataset.lui = '1'; i.src = anhThuong; } } : null })));
 
   const luc = toi && conLai(toi.bat_dau);
   const theBuoi = toi ? h('section', { class: 'the-buoi' },

@@ -161,6 +161,14 @@ Anh Long duyệt kế hoạch 0.2 (`TAI_LIEU_APP_THANH_VIEN/GIAO_DIEN_GIANG_SINH
 
 Tệp: `js/mua-le.js`, `js/lich-24-o.js`, `css/giang-sinh.css`, `img/le/`, sửa nhỏ ở `js/app.js`, `js/v-homnay.js`, `js/v-congcu.js`.
 
+### Nhà Kurama trên trang Hôm nay
+
+Quản trị vào **Công cụ → Thành viên**, mở một người, bật **Nhà Kurama** rồi bấm **Lưu**. Dùng bộ lọc **Kurama** để xem những người đã chọn. Thành viên đang mở app cần tải lại trang để nhận thay đổi. Tắt công tắc để trở về mascot cũ.
+
+Lựa chọn này mặc định tắt ở mọi cấp, kể cả Ban cố vấn. App giữ nguyên nhà sinh hoạt, chức vụ, điểm, lịch trực và quyền soạn lịch. Người chưa xếp nhà vẫn chỉ luân phiên giữa sáu mascot cũ, trừ khi được quản trị chọn vào Kurama.
+
+Triển khai migration `20261217044828_nktv_nha_kurama.sql` trước giao diện. Cột `thanh_vien.kurama` được trả về qua `toi_la_ai()` cho thành viên CLB. Ảnh thường dùng `img/kurama.webp`, ba ảnh Giáng sinh và một ảnh Năm mới ở `img/le/`, bốn ảnh Tết ở `img/le/tet/`. Lịch và công tắc mùa lễ vẫn áp dụng như các nhà khác.
+
 ## Mùa Tết (anh Long duyệt 01/12/2026, phương án "Mai vàng")
 
 Kế hoạch ở `TAI_LIEU_APP_THANH_VIEN/GIAO_DIEN_TET_2026-12-01/`. Tết theo âm lịch nên mỗi năm thêm một dòng vào `TET` trong `js/mua-le.js` (Mùng 1 và 23 tháng Chạp); năm chưa có dòng thì mùa Tết không bật.

@@ -90,6 +90,8 @@
   font-size: .8125rem; line-height: 1.5; max-width: calc(100% - var(--mascot)); color: #e2f2e9; overflow-wrap: anywhere;
 }
 .co-hero .linh-vat { width: var(--mascot); bottom: 28px; right: 12px; }
+.nha-kurama > span { flex: 1; }
+.nha-kurama small { display: block; margin-top: 4px; font-size: .8125rem; color: var(--chu-2); line-height: 1.4; }
 .co-hero .linh-vat img { width: 100%; height: calc(var(--mascot) * 1.12); object-fit: contain; object-position: bottom; }
 @media (max-width: 899px) {
   .co-hero .hero-dau .logo-trang { width: 30px; height: auto; }

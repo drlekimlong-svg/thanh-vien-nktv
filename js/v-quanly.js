@@ -220,10 +220,19 @@ function suaThanhVien(t, sauKhi) {
         hoat_dong: x.hd.checked, ghi_chu: x.ghi.value.trim() || null, vai_tro: x.vai.value, tham_gia_tu: x.tg.value || null,
         chuc_vu: x.nha.value ? x.cv.value || null : null
       };
+      // Kurama chỉ đổi mascot. Không ghi đè lựa chọn của quản trị khác khi sửa thông tin riêng.
+      if (qt && x.kurama.checked !== !!t?.kurama) o.kurama = x.kurama.checked;
       // Ngày tính điểm nhóm chỉ gửi khi quản trị sửa ô này; để nguyên thì máy chủ tự ghi lúc xếp nhà lần đầu.
       if (x.vnt && x.vnt.value !== ngayVaoNha(t)) o.vao_nha_tu = x.vnt.value || null;
       if (t) {
-        const ok = await thu(() => S.db.suaThanhVien(t.id, o), 'Đã lưu');
+        // Khi chỉ bật/tắt Kurama, PATCH đúng một cột dù hồ sơ gốc có khoảng trắng hoặc ô trống.
+        const chiDoiKurama = 'kurama' in o && x.hd.checked === !!t.hoat_dong &&
+          [...new FormData(f)].every(([k, v]) => k === 'kurama' || banDau.get(k) === v);
+        const ok = await thu(async () => {
+          const ds = await S.db.suaThanhVien(t.id, chiDoiKurama ? { kurama: o.kurama } : o);
+          if (Array.isArray(ds) && !ds.length) throw new Error('Không lưu được thành viên. Hãy kiểm tra lại quyền quản trị.');
+          if (t.id === S.toi.id) S.toi.kurama = ds?.[0]?.kurama ?? x.kurama.checked;
+        }, 'Đã lưu');
         if (ok) { s.dong(); sauKhi(); }
       } else {
         const ma = await thu(async () => {
@@ -238,7 +247,11 @@ function suaThanhVien(t, sauKhi) {
     h('div', { class: 'nhom' },
       oNhap('Họ và tên', { name: 'ten', value: t ? t.ho_ten : '', required: true, disabled: !qt }),
       oNhap('Generation', { name: 'gen', type: 'number', min: 0, inputmode: 'numeric', value: t ? t.gen : '', disabled: !qt }),
-      oChon('Nhà', [['', 'Chưa có'], ...DS_NHA], t ? t.nha : '', { name: 'nha', disabled: !qt }),
+      oChon('Nhà sinh hoạt', [['', 'Chưa có'], ...DS_NHA], t ? t.nha : '', { name: 'nha', disabled: !qt }),
+      h('label', { class: 'o o-ngang nha-kurama' },
+        h('img', { src: 'img/kurama.webp', alt: '', width: 48, height: 48 }),
+        h('span', null, 'Nhà Kurama', h('small', { id: 'goi-y-kurama' }, 'Đổi mascot ở Hôm nay. Giữ nguyên nhà sinh hoạt, điểm và lịch trực.')),
+        h('input', { type: 'checkbox', name: 'kurama', checked: !!t?.kurama, disabled: !qt, 'aria-label': 'Nhà Kurama', 'aria-describedby': 'goi-y-kurama' })),
       oChon('Cấp', [['', 'Chưa có'], 'Junior', 'Senior', 'Ban cố vấn'], t ? t.cap : '', { name: 'cap', disabled: !qt }),
       oChon('Chức vụ trong nhà', [['', 'Không'], ...Object.entries(CHUC_VU)], t ? t.chuc_vu || '' : '', { name: 'cv', disabled: !qt }),
       // Không tự tắt hoạt động của chính mình: quyền quản trị xét cờ này, tắt là mất quyền ngay và không còn đường bật lại trong app.
@@ -265,20 +278,21 @@ function suaThanhVien(t, sauKhi) {
         const kq = await thu(() => S.db.capMaKichHoat([t.id]));
         if (kq) hienMaKichHoat(kq);
       } }) : null) : null);
+  const banDau = new FormData(f);
   const s = moSheet({ tieuDe: t ? t.ma : 'Thành viên mới', noiDung: f });
 }
 
 async function manThanhVien(vung) {
   const ds = await S.db.dsThanhVien({ chiTiet: true, inThe: S.toi.la_quan_tri });
   const lai = () => manThanhVien(vung);
-  const loc = { tim: '', hd: 'co', nha: '' };
+  const loc = { tim: '', hd: 'co', nha: '', kurama: false };
   const chuan = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
   const vungDs = h('div');
   const dem = h('span');
-  const tuKhoa = new Map(ds.map(t => [t, chuan(t.ho_ten + ' ' + t.ma + ' gen' + t.gen + ' ' + moTaTV(t))]));
+  const tuKhoa = new Map(ds.map(t => [t, chuan(t.ho_ten + ' ' + t.ma + ' gen' + t.gen + ' ' + moTaTV(t) + (t.kurama ? ' kurama' : ''))]));
   const ve = () => {
     const k = chuan(loc.tim);
-    const kq = ds.filter(t => (loc.hd === 'tat' || (loc.hd === 'co') === t.hoat_dong) && dungNha(t, loc.nha) && (!k || tuKhoa.get(t).includes(k)));
+    const kq = ds.filter(t => (loc.hd === 'tat' || (loc.hd === 'co') === t.hoat_dong) && dungNha(t, loc.nha) && (!loc.kurama || t.kurama) && (!k || tuKhoa.get(t).includes(k)));
     dem.textContent = kq.length + ' người';
     if (!kq.length) return dat(vungDs, rong('Không có ai khớp.'));
     const nhomTV = h('div', { class: 'nhom' });
@@ -286,7 +300,7 @@ async function manThanhVien(vung) {
     const them = h('button', { class: 'nut phu day', type: 'button', onclick: () => veTiep() });
     const veTiep = () => {
       const trang = kq.slice(daVe, daVe + 100);
-      nhomTV.append(...trang.map(t => dong({ tieu: t.ho_ten, phu: [t.ma, moTaTV(t), t.chuc_vu ? CHUC_VU[t.chuc_vu] : null, t.ghi_chu].filter(Boolean).join(' · '), onclick: () => suaThanhVien(t, lai) })));
+      nhomTV.append(...trang.map(t => dong({ tieu: t.ho_ten, phu: [t.ma, moTaTV(t), t.kurama ? 'Kurama' : null, t.chuc_vu ? CHUC_VU[t.chuc_vu] : null, t.ghi_chu].filter(Boolean).join(' · '), onclick: () => suaThanhVien(t, lai) })));
       daVe += trang.length;
       if (daVe >= kq.length) them.remove();
       else them.textContent = 'Xem thêm · còn ' + (kq.length - daVe) + ' người';
@@ -297,6 +311,7 @@ async function manThanhVien(vung) {
   const vien = (nhan, duoc, bat) => { const n = h('button', { class: 'vien', type: 'button', 'aria-pressed': duoc() ? 'true' : 'false', onclick: () => { bat(); hang.querySelectorAll('.vien').forEach(v => v.__cn()); ve(); } }, nhan); n.__cn = () => n.setAttribute('aria-pressed', duoc() ? 'true' : 'false'); return n; };
   const hang = h('div', { class: 'chon-ngang' },
     vien('Còn hoạt động', () => loc.hd === 'co', () => { loc.hd = 'co'; }), vien('Đã ngừng', () => loc.hd === 'khong', () => { loc.hd = 'khong'; }), vien('Tất cả', () => loc.hd === 'tat', () => { loc.hd = 'tat'; }),
+    vien('Kurama', () => loc.kurama, () => { loc.kurama = !loc.kurama; }),
     DS_NHA.map(n => vien(n, () => loc.nha === n, () => { loc.nha = loc.nha === n ? '' : n; })),
     vien('Chưa có nhà', () => loc.nha === KHONG_NHA, () => { loc.nha = loc.nha === KHONG_NHA ? '' : KHONG_NHA; }));
   dat(vung,

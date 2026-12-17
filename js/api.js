@@ -156,7 +156,7 @@ export const api = {
   // loai=eq.thanh_vien để các màn quản lý CLB không lẫn học viên các đợt tập huấn (migration 0013).
   khoiThanhVien: () => docHet('thanh_vien?select=ma,nam_y1,khoi_rieng&loai=eq.thanh_vien&or=(nam_y1.not.is.null,khoi_rieng.not.is.null)&order=ma', 'ma'),
   dsThanhVien: ({ chiTiet = false, inThe = false } = {}) => docHet('thanh_vien?select=id,ma,ho_ten,gen,nha,cap,chuc_vu,hoat_dong,vai_tro' +
-    (chiTiet ? ',ghi_chu,tham_gia_tu,vao_nha_tu' : '') + (inThe ? ',khoa_qr' : '') + '&loai=eq.thanh_vien&order=ma,id'),
+    (chiTiet ? ',ghi_chu,tham_gia_tu,vao_nha_tu,kurama' : '') + (inThe ? ',khoa_qr' : '') + '&loai=eq.thanh_vien&order=ma,id'),
   tvHoSo: async id => (await rest('thanh_vien?select=id,ma,ho_ten,gen,nha,cap,chuc_vu,hoat_dong&loai=eq.thanh_vien&id=eq.' + encodeURIComponent(id) + '&limit=1'))[0],
   tvDiemDanh: () => docHet('thanh_vien?select=id,ma,ho_ten,gen,nha,cap,hoat_dong,khoa_qr&loai=eq.thanh_vien&order=ma,id'),
   themThanhVien: async (o) => (await them('thanh_vien', o))[0],
